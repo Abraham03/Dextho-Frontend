@@ -18,8 +18,11 @@
   [puedeAccionExtra]="true"
   iconoExtra="pi pi-file-pdf"
   tooltipExtra="Emitir constancia"
+  [puedeVer]="true"
+  tooltipVer="Ver ficha"
   (cambioEstado)="cargar($event)"
   (nuevo)="abrirAlta()"
+  (ver)="abrirDetalle($event)"
   (editar)="abrirEdicion($event)"
   (eliminar)="alternarBaja($event)"
   (accionExtra)="abrirConstancias($event)"
@@ -305,6 +308,136 @@
       />
     </div>
   </form>
+</p-dialog>
+
+<!--
+  Ficha del ciudadano.
+
+  La tabla muestra seis columnas de las quince del padron; el resto se consulta
+  aqui. No hay peticion detras: la fila del listado ya trae el recurso completo
+  (y mas que `show`, que no calcula los adeudos). Por eso la ficha tambien se
+  abre sin conexion sobre lo que ya esta en pantalla.
+
+  El orden es el de quien atiende a un vecino en la ventanilla: primero a quien
+  tiene delante —nombre, grupo, estatus—, despues lo que debe, y por ultimo los
+  datos de consulta. Los tres bloques de abajo van en el mismo orden en el que
+  se piden al llenar una constancia.
+-->
+<p-dialog
+  [visible]="detalle() !== null"
+  (visibleChange)="$event ? null : cerrarDetalle()"
+  [modal]="true"
+  [draggable]="false"
+  [dismissableMask]="true"
+  [style]="{ width: '42rem' }"
+  [contentStyle]="{ 'max-height': '70vh', overflow: 'auto' }"
+  [breakpoints]="{ '640px': '95vw' }"
+>
+  <!--
+    Las plantillas de cabecera y pie van como hijas DIRECTAS del dialogo: PrimeNG
+    las recoge con una consulta de contenido, y dentro de un `@if` quedarian en
+    una vista incrustada que la consulta no ve. El `@if` va dentro de cada una.
+  -->
+  <ng-template #header>
+    @if (detalle(); as ciudadano) {
+      <div class="flex min-w-0 items-center gap-3 pr-2">
+        <span
+          class="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-primary-100 text-base font-semibold tracking-wide text-primary-800"
+          aria-hidden="true"
+        >
+          {{ iniciales() }}
+        </span>
+        <span class="min-w-0">
+          <span class="block truncate text-lg font-semibold leading-tight text-surface-900">
+            {{ ciudadano.nombre_completo }}
+          </span>
+          <!-- Lo que clasifica al ciudadano, de un vistazo y sin ocupar filas. -->
+          <span class="mt-1.5 flex flex-wrap items-center gap-1.5">
+            @for (etiqueta of etiquetas(); track etiqueta.texto) {
+              <span class="rounded-full px-2 py-0.5 text-xs font-medium" [class]="etiqueta.clase">
+                {{ etiqueta.texto }}
+              </span>
+            }
+          </span>
+        </span>
+      </div>
+    }
+  </ng-template>
+
+  @if (detalle()) {
+    <div class="flex flex-col gap-5 pt-1">
+      @if (adeudos(); as adeudo) {
+        @if (adeudo.alCorriente) {
+          <!-- Al corriente basta una linea: dos ceros en cuerpo grande son ruido. -->
+          <p
+            class="flex items-center gap-2 rounded-border border border-green-200 bg-green-50 px-3 py-2.5 text-sm font-medium text-green-800"
+          >
+            <i class="pi pi-check-circle" aria-hidden="true"></i>
+            Sin multas pendientes
+          </p>
+        } @else {
+          <div class="grid grid-cols-2 gap-3">
+            <div class="rounded-border border border-red-200 bg-red-50 px-3 py-2.5">
+              <p class="text-xs font-medium text-red-800">Multas adeudadas</p>
+              <p class="mt-0.5 text-2xl font-semibold leading-tight text-red-700">
+                {{ adeudo.multas }}
+              </p>
+            </div>
+            <div class="rounded-border border border-red-200 bg-red-50 px-3 py-2.5">
+              <p class="text-xs font-medium text-red-800">Total adeudado</p>
+              <p class="mt-0.5 text-2xl font-semibold leading-tight text-red-700">
+                {{ adeudo.total }}
+              </p>
+            </div>
+          </div>
+        }
+      }
+
+      <!-- El primer bloque no lleva separador; los siguientes se despegan con una linea. -->
+      @for (grupo of ficha(); track grupo.titulo) {
+        <section class="border-t border-surface-200 pt-4 first:border-t-0 first:pt-0">
+          <h2
+            class="mb-3 flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-surface-500"
+          >
+            <span class="text-sm"><i [class]="grupo.icono" aria-hidden="true"></i></span>
+            {{ grupo.titulo }}
+          </h2>
+          <!-- Una columna en movil, dos en cuanto hay sitio. -->
+          <dl class="grid grid-cols-1 gap-x-6 gap-y-3 sm:grid-cols-2">
+            @for (dato of grupo.datos; track dato.etiqueta) {
+              <div class="flex min-w-0 flex-col gap-0.5" [class.sm:col-span-2]="dato.ancho">
+                <dt class="text-xs text-surface-500">{{ dato.etiqueta }}</dt>
+                <dd
+                  class="break-words text-sm"
+                  [class]="dato.vacio ? 'italic text-surface-400' : 'font-medium text-surface-900'"
+                >
+                  @if (dato.enlace) {
+                    <a [href]="dato.enlace" class="text-primary-700 hover:underline">
+                      {{ dato.valor }}
+                    </a>
+                  } @else {
+                    {{ dato.valor }}
+                  }
+                </dd>
+              </div>
+            }
+          </dl>
+        </section>
+      }
+    </div>
+  }
+
+  <ng-template #footer>
+    <p-button label="Cerrar" severity="secondary" [text]="true" (onClick)="cerrarDetalle()" />
+    <!-- Sin conexion no se puede guardar, asi que tampoco se abre el formulario (§4.2). -->
+    <p-button
+      label="Editar"
+      icon="pi pi-pencil"
+      [disabled]="sinConexion()"
+      [pTooltip]="sinConexion() ? 'No disponible sin conexión' : ''"
+      (onClick)="editarDesdeDetalle()"
+    />
+  </ng-template>
 </p-dialog>
 
 <!--

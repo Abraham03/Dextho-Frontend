@@ -23,6 +23,7 @@ import { DialogModule } from 'primeng/dialog';
 import { InputTextModule } from 'primeng/inputtext';
 import { MessageModule } from 'primeng/message';
 import { SelectModule } from 'primeng/select';
+import { TooltipModule } from 'primeng/tooltip';
 import { firstValueFrom } from 'rxjs';
 
 import {
@@ -39,8 +40,8 @@ import {
   limpiarErroresApi,
   mensajeDeControl,
 } from '../../shared/formulario/errores-api';
-import { aFechaLocal, aIsoLocal, hoySinHora } from '../../shared/formulario/fechas';
-import { ColumnaTabla } from '../../shared/tabla/columna';
+import { aFechaLocal, aIsoLocal, aniosCumplidos, hoySinHora } from '../../shared/formulario/fechas';
+import { ColumnaTabla, formatearFecha, formatearMoneda } from '../../shared/tabla/columna';
 import { EstadoTabla, Tabla } from '../../shared/tabla/tabla';
 import { EstatusService } from '../estatus/estatus.service';
 import { CiudadanosService } from './ciudadanos.service';
@@ -58,6 +59,41 @@ interface FormularioCiudadano {
   curp: FormControl<string>;
   telefono: FormControl<string>;
   domicilio: FormControl<string>;
+}
+
+/** Un dato de la ficha, ya formateado: la plantilla solo lo pinta. */
+export interface DatoFicha {
+  etiqueta: string;
+  valor: string;
+  /** Ocupa la fila entera de la rejilla. Para domicilios, que son largos. */
+  ancho?: boolean;
+  /**
+   * El padron no tiene el dato. Se pinta apagado en vez de con el peso de un
+   * valor real: un guion negro se lee como informacion, y no lo es.
+   */
+  vacio?: boolean;
+  /** `href`, cuando el dato se puede accionar. Hoy solo el telefono. */
+  enlace?: string;
+}
+
+export interface GrupoFicha {
+  titulo: string;
+  /** Icono de PrimeIcons que encabeza el bloque. */
+  icono: string;
+  datos: DatoFicha[];
+}
+
+/** Etiqueta de la cabecera de la ficha: grupo, estatus, baja. */
+export interface EtiquetaFicha {
+  texto: string;
+  clase: string;
+}
+
+/** Resumen de adeudos, destacado arriba de la ficha. */
+export interface AdeudosFicha {
+  multas: number;
+  total: string;
+  alCorriente: boolean;
 }
 
 /** Formato oficial de la CURP. Mismo patron que valida el backend. */
@@ -94,6 +130,7 @@ function ingresoPosteriorAlNacimiento(grupo: AbstractControl): ValidationErrors 
     SelectModule,
     DatePickerModule,
     MessageModule,
+    TooltipModule,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './ciudadanos.html',
@@ -171,6 +208,147 @@ export class Ciudadanos {
     { label: 'Dados de baja', value: 0 as const },
   ];
 
+  // --- Ficha del ciudadano -------------------------------------------------
+  /**
+   * El ciudadano abierto en la ficha, o `null` si esta cerrada.
+   *
+   * Se guarda la FILA del listado, no se pide `GET /ciudadanos/{id}`: el index
+   * ya devuelve el recurso completo y, ademas, `show` no trae
+   * `multas_adeudadas` ni `total_adeudado` —se calculan solo al listar—, asi
+   * que consultarlo daria una ficha con MENOS datos y una peticion de mas.
+   */
+  readonly detalle = signal<Ciudadano | null>(null);
+
+  /**
+   * Iniciales para el avatar. Un circulo con «AH» identifica la ficha abierta
+   * de un vistazo; el icono generico de usuario que habia antes no dice nada.
+   */
+  readonly iniciales = computed(() => {
+    const c = this.detalle();
+    if (!c) return '';
+
+    return `${c.nombre.charAt(0)}${c.apellido_p.charAt(0)}`.toUpperCase();
+  });
+
+  /**
+   * Grupo, estatus y baja, como etiquetas de la cabecera.
+   *
+   * Van arriba y no en la lista de datos a proposito: son lo que clasifica al
+   * ciudadano, se consultan de un vistazo y repetirlos abajo como tres filas
+   * mas solo alargaba la ficha.
+   */
+  readonly etiquetas = computed<EtiquetaFicha[]>(() => {
+    const c = this.detalle();
+    if (!c) return [];
+
+    const etiquetas: EtiquetaFicha[] = [
+      { texto: `Grupo ${c.grupo}`, clase: 'bg-surface-200 text-surface-700' },
+    ];
+
+    // `estatus` es una relacion opcional: sin ella, ninguna etiqueta.
+    if (c.estatus) etiquetas.push({ texto: c.estatus.nombre, clase: 'bg-blue-100 text-blue-800' });
+    if (!c.activo) etiquetas.push({ texto: 'Dado de baja', clase: 'bg-red-100 text-red-800' });
+
+    return etiquetas;
+  });
+
+  /**
+   * Lo primero que se mira al atender a un vecino. Va destacado arriba, no
+   * perdido entre las fechas.
+   *
+   * `null` cuando no vienen calculados: los dos campos SOLO existen en el
+   * listado (withCount/withSum), y pintar «0 multas» sobre un dato que nadie
+   * calculo diria que esta al corriente cuando nadie lo ha comprobado.
+   */
+  readonly adeudos = computed<AdeudosFicha | null>(() => {
+    const c = this.detalle();
+    if (!c) return null;
+    if (c.multas_adeudadas === undefined && c.total_adeudado === undefined) return null;
+
+    const multas = c.multas_adeudadas ?? 0;
+
+    return {
+      multas,
+      total: formatearMoneda(c.total_adeudado ?? 0),
+      alCorriente: multas === 0,
+    };
+  });
+
+  /**
+   * La ficha, ya formateada y agrupada. Se arma aqui y no en la plantilla para
+   * que el HTML sea un bucle y no cuarenta lineas de `@if` con guiones.
+   */
+  readonly ficha = computed<GrupoFicha[]>(() => {
+    const c = this.detalle();
+    if (!c) return [];
+
+    /** Un opcional del padron: o su valor, o un hueco marcado como tal. */
+    const texto = (valor: string | null | undefined): DatoFicha => {
+      const limpio = valor?.trim();
+      return limpio
+        ? { etiqueta: '', valor: limpio }
+        : { etiqueta: '', valor: 'Sin registrar', vacio: true };
+    };
+
+    const fecha = (valor: string | null | undefined): DatoFicha =>
+      valor
+        ? { etiqueta: '', valor: formatearFecha(valor) }
+        : { etiqueta: '', valor: 'Sin registrar', vacio: true };
+
+    /**
+     * Cuanto lleva en el padron, en anios cumplidos. Se calcula aqui y no lo
+     * manda el servidor porque depende del dia en que se mire: un campo asi en
+     * la respuesta quedaria viejo en cuanto la respuesta se cacheara.
+     */
+    const antiguedad = (): DatoFicha => {
+      const ingreso = aFechaLocal(c.fecha_ingreso);
+      const anios = ingreso ? aniosCumplidos(ingreso) : null;
+
+      if (anios === null) return { etiqueta: '', valor: 'Sin registrar', vacio: true };
+      if (anios === 0) return { etiqueta: '', valor: 'Menos de un año' };
+
+      return { etiqueta: '', valor: anios === 1 ? '1 año' : `${anios} años` };
+    };
+
+    /** El telefono se marca desde el movil, que es donde se consulta la ficha. */
+    const telefono = (): DatoFicha => {
+      const dato = texto(c.telefono);
+      if (dato.vacio) return dato;
+
+      return { ...dato, enlace: `tel:${dato.valor.replace(/[^\d+]/g, '')}` };
+    };
+
+    return [
+      {
+        titulo: 'Identificación',
+        icono: 'pi pi-id-card',
+        datos: [
+          { ...texto(c.nombre_completo), etiqueta: 'Nombre completo', ancho: true },
+          { ...texto(c.curp), etiqueta: 'CURP' },
+          { ...fecha(c.fecha_nacimiento), etiqueta: 'Fecha de nacimiento' },
+        ],
+      },
+      {
+        titulo: 'Contacto y residencia',
+        icono: 'pi pi-map-marker',
+        datos: [
+          { ...telefono(), etiqueta: 'Teléfono' },
+          { etiqueta: 'Vive en la comunidad', valor: c.vive_pueblo ? 'Sí' : 'No' },
+          { ...texto(c.domicilio), etiqueta: 'Domicilio', ancho: true },
+        ],
+      },
+      {
+        titulo: 'Padrón',
+        icono: 'pi pi-book',
+        datos: [
+          { ...fecha(c.fecha_ingreso), etiqueta: 'Fecha de ingreso' },
+          { ...antiguedad(), etiqueta: 'Antigüedad' },
+          { ...texto(c.representante), etiqueta: 'Representante', ancho: true },
+        ],
+      },
+    ];
+  });
+
   readonly dialogoAbierto = signal(false);
   readonly guardando = signal(false);
   readonly editando = signal<Ciudadano | null>(null);
@@ -221,9 +399,7 @@ export class Ciudadanos {
       campo: 'vive_pueblo',
       encabezado: 'Vive Pueblo',
       tipo: 'booleano',
-      prioridad: 'lg',
-      ancho: '7rem',
-      alinear: 'centro',
+      soloExportacion: true,
     },
     {
       campo: 'fecha_ingreso',
@@ -234,7 +410,14 @@ export class Ciudadanos {
       ancho: '9rem',
       alinear: 'centro',
     },
-    { campo: 'representante', encabezado: 'Representante', prioridad: 'lg' },
+    /**
+     * Fuera de la tabla, dentro del Excel. Ocho columnas dejaban el padron
+     * ilegible en un portatil y estos dos se consultan de uno en uno —al
+     * atender a un vecino—, no comparando la lista entera: su sitio es la
+     * ficha. El archivo exportado, que es el que la delegacion guarda, los
+     * sigue llevando.
+     */
+    { campo: 'representante', encabezado: 'Representante', soloExportacion: true },
   ];
 
   readonly formulario = new FormGroup<FormularioCiudadano>(
@@ -479,6 +662,30 @@ export class Ciudadanos {
     this.editando.set(null);
     this.erroresGenerales.set([]);
     this.dialogoAbierto.set(true);
+  }
+
+  /**
+   * Ficha de solo lectura. No pide nada al servidor: la fila que la tabla
+   * acaba de pintar ya trae el recurso entero.
+   */
+  abrirDetalle(ciudadano: Ciudadano): void {
+    this.detalle.set(ciudadano);
+  }
+
+  cerrarDetalle(): void {
+    this.detalle.set(null);
+  }
+
+  /**
+   * Del vistazo a la correccion sin volver a la tabla: el caso normal es abrir
+   * la ficha, notar que falta el telefono y quererlo capturar ahi mismo.
+   */
+  editarDesdeDetalle(): void {
+    const ciudadano = this.detalle();
+    if (!ciudadano) return;
+
+    this.cerrarDetalle();
+    this.abrirEdicion(ciudadano);
   }
 
   abrirEdicion(ciudadano: Ciudadano): void {

@@ -75,7 +75,7 @@
       <p-table
         #tabla
         [value]="filas()"
-        [columns]="columnas()"
+        [columns]="columnasVisibles()"
         [loading]="cargando()"
         [lazy]="servidor()"
         [totalRecords]="servidor() ? total() : filas().length"
@@ -91,7 +91,7 @@
       >
         <ng-template #header>
           <tr>
-            @for (columna of columnas(); track columna.campo) {
+            @for (columna of columnasVisibles(); track columna.campo) {
               <th
                 [class]="clasesColumna(columna)"
                 [style.width]="columna.ancho"
@@ -104,20 +104,32 @@
               </th>
             }
             @if (hayAcciones()) {
-              <th class="text-center" style="width: 8rem">Acciones</th>
+              <th class="text-center" [style.width]="anchoAcciones()">Acciones</th>
             }
           </tr>
         </ng-template>
 
         <ng-template #body let-fila>
           <tr>
-            @for (columna of columnas(); track columna.campo) {
+            @for (columna of columnasVisibles(); track columna.campo) {
               <td [class]="clasesColumna(columna)">{{ celda(fila, columna) }}</td>
             }
             @if (hayAcciones()) {
               <td class="text-center">
                 <!-- Botones de 44 px: los del sistema actual son iconos diminutos, inservibles con el dedo. -->
                 <div class="flex justify-center gap-1">
+                  @if (puedeVer()) {
+                    <!-- Solo lee, asi que sigue disponible sin conexion. -->
+                    <p-button
+                      [icon]="iconoVer()"
+                      severity="secondary"
+                      [text]="true"
+                      [rounded]="true"
+                      [pTooltip]="tooltipVer()"
+                      [ariaLabel]="tooltipVer()"
+                      (onClick)="ver.emit(fila)"
+                    />
+                  }
                   @if (puedeEditar()) {
                     <p-button
                       [icon]="iconoEditar()"

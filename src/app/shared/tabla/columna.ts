@@ -48,12 +48,28 @@ export interface ColumnaTabla<T> {
   /** Excluye la columna de las exportaciones. Por defecto todas se exportan. */
   exportable?: boolean;
 
+  /**
+   * La columna alimenta el Excel y el PDF pero NO se pinta en pantalla.
+   *
+   * El inverso de `exportable: false`, y esta aqui por el padron: sus datos
+   * secundarios —representante, si vive en el pueblo— amontonaban la tabla
+   * hasta hacerla ilegible, pero borrarlos de `columnas` los habria borrado
+   * tambien del Excel, que es el que la delegacion archiva. En pantalla se
+   * consultan en la ficha del ciudadano.
+   */
+  soloExportacion?: boolean;
+
   /** Alineacion del contenido. Los numeros van a la derecha. */
   alinear?: 'izquierda' | 'centro' | 'derecha';
 }
 
 const MONEDA = new Intl.NumberFormat('es-MX', { style: 'currency', currency: 'MXN' });
 const ENTERO = new Intl.NumberFormat('es-MX');
+
+/** Pesos mexicanos. Exportada para que la ficha del ciudadano diga lo mismo que la celda. */
+export function formatearMoneda(valor: number): string {
+  return MONEDA.format(valor);
+}
 
 /** Lee 'estatus.nombre' sobre un objeto anidado. */
 export function leerCampo(fila: unknown, campo: string): unknown {
@@ -77,7 +93,7 @@ export function formatearCelda<T>(fila: T, columna: ColumnaTabla<T>): string {
 
   switch (columna.tipo) {
     case 'moneda':
-      return MONEDA.format(Number(bruto));
+      return formatearMoneda(Number(bruto));
     case 'numero':
       return ENTERO.format(Number(bruto));
     case 'booleano':

@@ -125,6 +125,23 @@ export class Tabla<T extends { id: number }> {
   readonly iconoExtra = input('pi pi-file-pdf');
   readonly tooltipExtra = input('Acción');
 
+  /**
+   * Ficha de solo lectura, la primera de la fila. Apagada por defecto, como la
+   * accion extra: las pantallas que no la configuran no cambian.
+   *
+   * Existe porque una tabla no puede pintar las quince columnas de un registro
+   * sin volverse ilegible, y esconder la mitad tras `prioridad: 'lg'` deja al
+   * usuario sin forma de consultarlas desde el movil. Abrir el formulario de
+   * edicion para MIRAR un dato es peor: invita a tocar lo que solo se venia a
+   * leer y no esta disponible sin conexion.
+   *
+   * No escribe nada, asi que ni se deshabilita sin red (§4.2) ni pide permisos:
+   * quien puede listar el registro puede ver su ficha.
+   */
+  readonly puedeVer = input(false);
+  readonly iconoVer = input('pi pi-eye');
+  readonly tooltipVer = input('Ver detalle');
+
   readonly iconoEliminar = input<string | ((fila: T) => string)>('pi pi-trash');
   readonly tooltipEliminar = input<string | ((fila: T) => string)>('Eliminar');
   readonly severidadEliminar = input<Severidad | ((fila: T) => Severidad)>('danger');
@@ -146,6 +163,7 @@ export class Tabla<T extends { id: number }> {
   readonly proveedorExportacion = input<(() => Promise<T[]>) | null>(null);
 
   readonly nuevo = output<void>();
+  readonly ver = output<T>();
   readonly editar = output<T>();
   readonly eliminar = output<T>();
   readonly accionExtra = output<T>();
@@ -183,8 +201,22 @@ export class Tabla<T extends { id: number }> {
   }
 
   protected readonly hayAcciones = computed(
-    () => this.puedeEditar() || this.puedeEliminar() || this.puedeAccionExtra(),
+    () => this.puedeVer() || this.puedeEditar() || this.puedeEliminar() || this.puedeAccionExtra(),
   );
+
+  /**
+   * Ancho de la columna de acciones. Cada boton redondeado ocupa ~2.5rem; con
+   * los cuatro de ciudadanos, las 8rem fijas de antes los apretaban hasta
+   * solaparse con el borde de la celda.
+   */
+  protected readonly anchoAcciones = computed(() => {
+    const botones =
+      (this.puedeVer() ? 1 : 0) +
+      (this.puedeEditar() ? 1 : 0) +
+      (this.puedeAccionExtra() ? 1 : 0) +
+      (this.puedeEliminar() ? 1 : 0);
+    return `${botones * 2.75 + 1}rem`;
+  });
 
   /**
    * Modo consulta (§4.2): sin red se deshabilita todo lo que escribe, aqui, en el
@@ -201,11 +233,19 @@ export class Tabla<T extends { id: number }> {
     () => this.sinConexion() && !this.accionPrincipalDeLectura(),
   );
 
-  protected readonly camposBusqueda = computed(() => this.columnas().map((c) => c.campo));
+  protected readonly camposBusqueda = computed(() => this.columnasVisibles().map((c) => c.campo));
+
+  /**
+   * Las que se pintan. Las declaradas `soloExportacion` siguen en `columnas()`
+   * —y por tanto en el Excel y el PDF— pero no ocupan sitio en pantalla.
+   */
+  protected readonly columnasVisibles = computed(() =>
+    this.columnas().filter((c) => !c.soloExportacion),
+  );
 
   /** Total de columnas pintadas, para el `colspan` del mensaje de tabla vacia. */
   protected readonly numeroColumnas = computed(
-    () => this.columnas().length + (this.hayAcciones() ? 1 : 0),
+    () => this.columnasVisibles().length + (this.hayAcciones() ? 1 : 0),
   );
 
   /** Resuelve un aspecto que puede venir fijo o calculado por fila. */

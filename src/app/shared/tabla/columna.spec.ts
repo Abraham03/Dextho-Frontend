@@ -1,4 +1,10 @@
-import { ColumnaTabla, formatearCelda, formatearFecha, leerCampo } from './columna';
+import {
+  ColumnaTabla,
+  formatearCelda,
+  formatearFecha,
+  formatearMoneda,
+  leerCampo,
+} from './columna';
 
 interface Fila {
   id: number;
@@ -65,5 +71,15 @@ describe('formatearCelda', () => {
   it('usa la función `valor` cuando la columna es derivada', () => {
     const columna = col({ campo: 'derivado', valor: (f) => `${f.nombre} (${f.id})` });
     expect(formatearCelda(fila, columna)).toBe('Juan (1)');
+  });
+});
+
+describe('formatearMoneda', () => {
+  it('da el mismo texto que una celda de tipo moneda', () => {
+    // La ficha del ciudadano y la tabla comparten formateador a proposito: dos
+    // Intl distintos acaban discrepando en los separadores.
+    expect(formatearMoneda(1234.5)).toBe(
+      formatearCelda(fila, { campo: 'monto', encabezado: '', tipo: 'moneda' }),
+    );
   });
 });
