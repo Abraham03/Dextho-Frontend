@@ -298,7 +298,11 @@ describe('Ciudadanos', () => {
 
     // Mismo endpoint, mismo texto: solo cambia el renderizador (§2.1).
     const peticion = http.expectOne('/ciudadanos/7/constancias/origen?formato=docx');
-    peticion.flush(new Blob(['PK'], { type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' }));
+    peticion.flush(
+      new Blob(['PK'], {
+        type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+      }),
+    );
 
     await fixture.whenStable();
 

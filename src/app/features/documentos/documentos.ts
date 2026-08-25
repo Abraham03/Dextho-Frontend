@@ -48,7 +48,6 @@ interface FormularioDocumento {
   nombre_delegado: FormControl<string>;
 }
 
-
 /**
  * Misma lista blanca que `config('delegacion.documentos.extensiones')`. Aqui es
  * cortesia —avisar antes de subir 200 MB para nada—; la autoridad es el

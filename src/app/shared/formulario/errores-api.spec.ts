@@ -15,7 +15,10 @@ const error422 = (errors: Record<string, string[]>) =>
 describe('aplicarErroresApi', () => {
   it('coloca cada mensaje sobre su control', () => {
     const formulario = nuevoFormulario();
-    const huerfanos = aplicarErroresApi(formulario, error422({ nombre: ['Nombre ya está en uso.'] }));
+    const huerfanos = aplicarErroresApi(
+      formulario,
+      error422({ nombre: ['Nombre ya está en uso.'] }),
+    );
 
     expect(formulario.controls.nombre.errors?.['servidor']).toBe('Nombre ya está en uso.');
     expect(formulario.controls.nombre.touched).toBe(true);

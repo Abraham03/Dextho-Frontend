@@ -52,8 +52,6 @@ export interface GuardarCiudadano {
   activo?: boolean;
 }
 
-
-
 /**
  * Formato del documento. Hoy solo Word: la delegacion revisa y ajusta la
  * constancia antes de imprimirla y firmarla, asi que un PDF cerrado estorbaba.

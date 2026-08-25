@@ -147,7 +147,9 @@
 
         <div class="grid gap-4 sm:grid-cols-2">
           <div class="flex flex-col gap-1.5">
-            <label for="nombre_delegacion" class="text-sm font-medium">Nombre de la delegación</label>
+            <label for="nombre_delegacion" class="text-sm font-medium"
+              >Nombre de la delegación</label
+            >
             <input pInputText id="nombre_delegacion" formControlName="nombre_delegacion" />
             @if (mensaje('nombre_delegacion', 'El nombre'); as e) {
               <small class="text-red-700 dark:text-red-300">{{ e }}</small>
@@ -181,8 +183,12 @@
         </div>
 
         <!-- Escudo -->
-        <div class="flex flex-wrap items-center gap-4 rounded-border border border-surface-200 p-4 dark:border-surface-700">
-          <div class="flex h-24 w-24 items-center justify-center rounded-border bg-surface-100 dark:bg-surface-800">
+        <div
+          class="flex flex-wrap items-center gap-4 rounded-border border border-surface-200 p-4 dark:border-surface-700"
+        >
+          <div
+            class="flex h-24 w-24 items-center justify-center rounded-border bg-surface-100 dark:bg-surface-800"
+          >
             @if (escudo()) {
               <img [src]="escudo()" alt="Escudo de la delegación" class="max-h-20 max-w-20" />
             } @else {
@@ -389,7 +395,9 @@
     </div>
 
     <!-- Datos que no estan en el padron y captura el delegado al emitir. -->
-    <div class="flex flex-col gap-2 rounded-border border border-surface-200 p-3 dark:border-surface-700">
+    <div
+      class="flex flex-col gap-2 rounded-border border border-surface-200 p-3 dark:border-surface-700"
+    >
       <div class="flex items-center justify-between">
         <span class="text-sm font-medium">Datos que se capturan al emitir</span>
         <p-button

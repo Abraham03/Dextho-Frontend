@@ -1,5 +1,11 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { FormControl, FormGroup, FormsModule, ReactiveFormsModule, Validators } from '@angular/forms';
+import {
+  FormControl,
+  FormGroup,
+  FormsModule,
+  ReactiveFormsModule,
+  Validators,
+} from '@angular/forms';
 import { DomSanitizer, SafeUrl } from '@angular/platform-browser';
 import { ConfirmationService } from 'primeng/api';
 import { ButtonModule } from 'primeng/button';
@@ -19,7 +25,11 @@ import {
 } from '../../core/api/modelos';
 import { ConexionService } from '../../core/ui/conexion.service';
 import { NotificacionesService } from '../../core/ui/notificaciones.service';
-import { aplicarErroresApi, limpiarErroresApi, mensajeDeControl } from '../../shared/formulario/errores-api';
+import {
+  aplicarErroresApi,
+  limpiarErroresApi,
+  mensajeDeControl,
+} from '../../shared/formulario/errores-api';
 import { AjustesService } from './ajustes.service';
 import { PlantillasService } from './plantillas.service';
 
@@ -124,7 +134,10 @@ export class Ajustes {
   private urlEscudo: string | null = null;
 
   readonly formulario = new FormGroup<FormularioAjustes>({
-    nombre_delegacion: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
+    nombre_delegacion: new FormControl('', {
+      nonNullable: true,
+      validators: [Validators.required],
+    }),
     municipio: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
     estado: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
     lugar_expedicion: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
