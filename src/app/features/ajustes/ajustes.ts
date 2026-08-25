@@ -7,6 +7,7 @@ import {
   Validators,
 } from '@angular/forms';
 import { DomSanitizer, SafeUrl } from '@angular/platform-browser';
+import { RouterLink } from '@angular/router';
 import { ConfirmationService } from 'primeng/api';
 import { ButtonModule } from 'primeng/button';
 import { CheckboxModule } from 'primeng/checkbox';
@@ -19,6 +20,7 @@ import { TextareaModule } from 'primeng/textarea';
 import {
   AjustesDelegacion,
   CampoPlantilla,
+  CargoTipo,
   ConstanciaPlantilla,
   GuardarAjustes,
   MARCADORES_CONSTANCIA,
@@ -26,12 +28,21 @@ import {
 import { ConexionService } from '../../core/ui/conexion.service';
 import { NotificacionesService } from '../../core/ui/notificaciones.service';
 import {
+  Genero,
   aplicarErroresApi,
   limpiarErroresApi,
   mensajeDeControl,
 } from '../../shared/formulario/errores-api';
 import { AjustesService } from './ajustes.service';
+import { CargosTiposService } from './cargos-tipos.service';
 import { PlantillasService } from './plantillas.service';
+
+interface FormularioCargoTipo {
+  nombre: FormControl<string>;
+  descripcion: FormControl<string>;
+  orden: FormControl<number>;
+  activo: FormControl<boolean>;
+}
 
 interface FormularioAjustes {
   nombre_delegacion: FormControl<string>;
@@ -70,6 +81,7 @@ const ESCUDO_MAX_KB = 2048;
 @Component({
   selector: 'app-ajustes',
   imports: [
+    RouterLink,
     ReactiveFormsModule,
     FormsModule,
     ButtonModule,
@@ -86,6 +98,7 @@ const ESCUDO_MAX_KB = 2048;
 export class Ajustes {
   private readonly servicio = inject(AjustesService);
   private readonly servicioPlantillas = inject(PlantillasService);
+  private readonly servicioCargos = inject(CargosTiposService);
   private readonly confirmacion = inject(ConfirmationService);
   private readonly avisos = inject(NotificacionesService);
   private readonly sanitizador = inject(DomSanitizer);
@@ -94,8 +107,16 @@ export class Ajustes {
 
   readonly marcadores = MARCADORES_CONSTANCIA;
 
-  // --- Pestañas -----------------------------------------------------------
-  readonly pestana = signal<'sede' | 'constancias'>('sede');
+  // --- Secciones ----------------------------------------------------------
+  //
+  // Arranca en el índice y no en «sede»: Ajustes agrupa cuatro cosas que se
+  // tocan en momentos distintos, y entrar directo a una escondía las otras
+  // detrás de una pestaña que había que descubrir.
+  readonly pestana = signal<'indice' | 'sede' | 'constancias' | 'cargos'>('indice');
+
+  volverAlIndice(): void {
+    this.pestana.set('indice');
+  }
 
   // --- Catálogo de constancias (§2.1) -------------------------------------
   readonly plantillas = signal<ConstanciaPlantilla[]>([]);
@@ -123,6 +144,20 @@ export class Ajustes {
     { valor: 'numero', etiqueta: 'Número' },
     { valor: 'fecha', etiqueta: 'Fecha' },
   ];
+
+  // --- Catalogo de cargos -------------------------------------------------
+  readonly cargosTipos = signal<CargoTipo[]>([]);
+  readonly cargandoCargos = signal(false);
+  readonly cargoEnEdicion = signal<CargoTipo | null>(null);
+  readonly editorCargoAbierto = signal(false);
+  readonly guardandoCargo = signal(false);
+
+  readonly formularioCargoTipo = new FormGroup<FormularioCargoTipo>({
+    nombre: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
+    descripcion: new FormControl('', { nonNullable: true }),
+    orden: new FormControl(0, { nonNullable: true }),
+    activo: new FormControl(true, { nonNullable: true }),
+  });
 
   readonly cargando = signal(true);
   readonly guardando = signal(false);
@@ -158,6 +193,14 @@ export class Ajustes {
 
   mensaje(campo: keyof FormularioAjustes, etiqueta: string): string | null {
     return mensajeDeControl(this.formulario.controls[campo], etiqueta);
+  }
+
+  mensajeCargo(
+    campo: keyof FormularioCargoTipo,
+    etiqueta: string,
+    genero: Genero = 'm',
+  ): string | null {
+    return mensajeDeControl(this.formularioCargoTipo.controls[campo], etiqueta, genero);
   }
 
   guardar(): void {
@@ -329,6 +372,120 @@ export class Ajustes {
           this.recargarPlantillas();
           this.avisos.info('La constancia ya no se ofrece.');
         }),
+    });
+  }
+
+  // --- Catalogo de cargos -------------------------------------------------
+
+  abrirCargos(): void {
+    this.pestana.set('cargos');
+
+    if (this.cargosTipos().length > 0) return;
+
+    this.recargarCargos();
+  }
+
+  nuevoCargoTipo(): void {
+    this.cargoEnEdicion.set(null);
+    this.formularioCargoTipo.reset({
+      nombre: '',
+      descripcion: '',
+      orden: (this.cargosTipos().at(-1)?.orden ?? 0) + 10,
+      activo: true,
+    });
+    this.editorCargoAbierto.set(true);
+  }
+
+  editarCargoTipo(tipo: CargoTipo): void {
+    this.cargoEnEdicion.set(tipo);
+    this.formularioCargoTipo.reset({
+      nombre: tipo.nombre,
+      descripcion: tipo.descripcion,
+      orden: tipo.orden,
+      activo: tipo.activo,
+    });
+    this.editorCargoAbierto.set(true);
+  }
+
+  guardarCargoTipo(): void {
+    if (this.formularioCargoTipo.invalid || this.guardandoCargo()) {
+      this.formularioCargoTipo.markAllAsTouched();
+      return;
+    }
+
+    this.guardandoCargo.set(true);
+    limpiarErroresApi(this.formularioCargoTipo);
+
+    const datos = this.formularioCargoTipo.getRawValue();
+    const enEdicion = this.cargoEnEdicion();
+
+    const peticion = enEdicion
+      ? this.servicioCargos.actualizar(enEdicion.id, datos)
+      : this.servicioCargos.crear(datos);
+
+    peticion.subscribe({
+      next: () => {
+        this.guardandoCargo.set(false);
+        this.editorCargoAbierto.set(false);
+        this.recargarCargos();
+        this.avisos.exito(
+          enEdicion
+            ? 'Cargo actualizado. Los nombramientos ya registrados no cambian.'
+            : 'El cargo queda disponible al registrar nombramientos.',
+        );
+      },
+      error: (error: unknown) => {
+        this.guardandoCargo.set(false);
+        aplicarErroresApi(this.formularioCargoTipo, error);
+      },
+    });
+  }
+
+  /**
+   * Un cargo con nombramientos no se borra: el servidor responde 409. La
+   * pantalla lo sabe de antemano —`nombramientos` viene en el listado— y ofrece
+   * desactivarlo, que es lo que de verdad se quiere hacer.
+   */
+  confirmarBorradoCargo(tipo: CargoTipo): void {
+    if ((tipo.nombramientos ?? 0) > 0) {
+      this.confirmacion.confirm({
+        header: 'Desactivar cargo',
+        message: `«${tipo.nombre}» tiene ${tipo.nombramientos} nombramiento(s) registrados, asi que no puede eliminarse sin perder ese historial. Se puede desactivar: deja de ofrecerse al registrar nombramientos nuevos.`,
+        acceptLabel: 'Desactivar',
+        rejectLabel: 'Cancelar',
+        accept: () =>
+          this.servicioCargos.actualizar(tipo.id, { activo: false }).subscribe(() => {
+            this.recargarCargos();
+            this.avisos.info('El cargo ya no se ofrece en nombramientos nuevos.');
+          }),
+      });
+
+      return;
+    }
+
+    this.confirmacion.confirm({
+      header: 'Eliminar cargo',
+      message: `¿Eliminar «${tipo.nombre}» del catalogo? Nadie lo ha ocupado todavia.`,
+      acceptLabel: 'Eliminar',
+      rejectLabel: 'Cancelar',
+      acceptButtonStyleClass: 'p-button-danger',
+      accept: () =>
+        this.servicioCargos.eliminar(tipo.id).subscribe(() => {
+          this.recargarCargos();
+          this.avisos.info('Cargo eliminado del catalogo.');
+        }),
+    });
+  }
+
+  private recargarCargos(): void {
+    this.cargandoCargos.set(true);
+
+    this.servicioCargos.listar().subscribe({
+      next: (tipos) => {
+        this.cargosTipos.set(tipos);
+        this.cargandoCargos.set(false);
+      },
+      error: () => this.cargandoCargos.set(false),
     });
   }
 

@@ -331,31 +331,29 @@
   <ng-template #header>
     <div class="flex items-center gap-3">
       <span
-        class="flex h-10 w-10 items-center justify-center rounded-full bg-primary-100 text-primary-800 dark:bg-primary-800 dark:text-primary-50"
+        class="flex h-10 w-10 items-center justify-center rounded-full bg-primary-100 text-primary-800"
       >
         <i class="pi pi-verified text-lg"></i>
       </span>
       <span>
-        <span
-          class="block text-lg font-semibold leading-tight text-surface-900 dark:text-surface-0"
-        >
+        <span class="block text-lg font-semibold leading-tight text-surface-900">
           Emitir constancia
         </span>
-        <span class="block text-sm text-surface-600 dark:text-surface-300">
+        <span class="block text-sm text-surface-600">
           {{ nombreParaConstancia() }}
         </span>
       </span>
     </div>
   </ng-template>
 
-  <p class="mb-4 text-sm text-surface-600 dark:text-surface-300">
+  <p class="mb-4 text-sm text-surface-600">
     El documento se descarga en Word, listo para revisarlo, imprimirlo y firmarlo.
   </p>
 
   @if (cargandoConstancias()) {
     <div class="flex flex-col gap-2" aria-busy="true">
       @for (hueco of [1, 2, 3]; track hueco) {
-        <div class="h-18 animate-pulse rounded-border bg-surface-100 dark:bg-surface-700"></div>
+        <div class="h-18 animate-pulse rounded-border bg-surface-100"></div>
       }
     </div>
   } @else if (constanciaElegida(); as elegida) {
@@ -370,10 +368,10 @@
           ariaLabel="Volver al listado"
           (onClick)="volverAlCatalogo()"
         />
-        <span class="font-medium text-surface-900 dark:text-surface-0">{{ elegida.titulo }}</span>
+        <span class="font-medium text-surface-900">{{ elegida.titulo }}</span>
       </div>
 
-      <p class="text-sm text-surface-600 dark:text-surface-300">
+      <p class="text-sm text-surface-600">
         Estos datos no están en el padrón, así que se capturan al emitir y se imprimen en el
         documento.
       </p>
@@ -383,7 +381,7 @@
           <label [for]="'campo-' + campo.clave" class="text-sm font-medium">
             {{ campo.etiqueta }}
             @if (!campo.requerido) {
-              <span class="text-surface-500 dark:text-surface-400">(opcional)</span>
+              <span class="text-surface-500">(opcional)</span>
             }
           </label>
           <input
@@ -394,7 +392,7 @@
             (input)="capturar(campo.clave, $any($event.target).value)"
           />
           @if (erroresDeCampos()[campo.clave]; as error) {
-            <small class="text-red-700 dark:text-red-300">{{ error }}</small>
+            <small class="text-red-700">{{ error }}</small>
           }
         </div>
       }
@@ -422,8 +420,8 @@
           class="group flex w-full items-center gap-3 rounded-border border p-3 text-left transition-colors"
           [class]="
             constancia.disponible
-              ? 'border-surface-200 bg-surface-50 hover:border-primary hover:bg-primary-50 dark:border-surface-600 dark:bg-surface-800 dark:hover:border-primary dark:hover:bg-surface-700'
-              : 'cursor-not-allowed border-dashed border-surface-300 bg-surface-100 dark:border-surface-600 dark:bg-surface-800/60'
+              ? 'border-surface-200 bg-surface-50 hover:border-primary hover:bg-primary-50'
+              : 'cursor-not-allowed border-dashed border-surface-300 bg-surface-100'
           "
           [disabled]="!constancia.disponible || constanciaEnCurso() !== null"
           [attr.aria-disabled]="!constancia.disponible"
@@ -433,8 +431,8 @@
             class="flex h-10 w-10 shrink-0 items-center justify-center rounded-border"
             [class]="
               constancia.disponible
-                ? 'bg-primary-100 text-primary-800 dark:bg-primary-800 dark:text-primary-50'
-                : 'bg-surface-200 text-surface-600 dark:bg-surface-700 dark:text-surface-300'
+                ? 'bg-primary-100 text-primary-800'
+                : 'bg-surface-200 text-surface-600'
             "
           >
             <i
@@ -451,26 +449,22 @@
           <span class="min-w-0 flex-1">
             <span
               class="block font-medium"
-              [class]="
-                constancia.disponible
-                  ? 'text-surface-900 dark:text-surface-0'
-                  : 'text-surface-600 dark:text-surface-300'
-              "
+              [class]="constancia.disponible ? 'text-surface-900' : 'text-surface-600'"
             >
               {{ constancia.titulo }}
             </span>
             @if (constancia.motivo) {
-              <span class="mt-0.5 block text-sm text-amber-800 dark:text-amber-200">
+              <span class="mt-0.5 block text-sm text-amber-800">
                 <i class="pi pi-exclamation-triangle text-xs"></i>
                 {{ constancia.motivo }}
               </span>
             } @else if (constancia.campos.length > 0) {
-              <span class="mt-0.5 block text-sm text-surface-600 dark:text-surface-300">
+              <span class="mt-0.5 block text-sm text-surface-600">
                 Pide {{ constancia.campos.length }}
                 {{ constancia.campos.length === 1 ? 'dato' : 'datos' }} al emitirla.
               </span>
             } @else {
-              <span class="mt-0.5 block text-sm text-surface-600 dark:text-surface-300">
+              <span class="mt-0.5 block text-sm text-surface-600">
                 Se descarga lista para imprimir y firmar.
               </span>
             }
@@ -478,16 +472,14 @@
 
           @if (constancia.disponible) {
             <i
-              class="pi pi-arrow-right text-surface-400 transition-colors group-hover:text-primary dark:text-surface-300"
+              class="pi pi-arrow-right text-surface-400 transition-colors group-hover:text-primary"
             ></i>
           }
         </button>
       }
 
       @if (constancias().length === 0) {
-        <p class="py-6 text-center text-surface-600 dark:text-surface-300">
-          No se pudo consultar el catálogo.
-        </p>
+        <p class="py-6 text-center text-surface-600">No se pudo consultar el catálogo.</p>
       }
     </div>
 

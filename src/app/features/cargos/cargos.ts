@@ -10,12 +10,12 @@ import { ConfirmationService } from 'primeng/api';
 import { ButtonModule } from 'primeng/button';
 import { DatePickerModule } from 'primeng/datepicker';
 import { DialogModule } from 'primeng/dialog';
-import { InputTextModule } from 'primeng/inputtext';
+import { SelectModule } from 'primeng/select';
 import { MessageModule } from 'primeng/message';
 import { TextareaModule } from 'primeng/textarea';
 import { firstValueFrom } from 'rxjs';
 
-import { Cargo, GuardarCargo } from '../../core/api/modelos';
+import { Cargo, CargoTipo, GuardarCargo } from '../../core/api/modelos';
 import { ConexionService } from '../../core/ui/conexion.service';
 import { NotificacionesService } from '../../core/ui/notificaciones.service';
 import { SelectorCiudadano } from '../../shared/ciudadano/selector-ciudadano';
@@ -28,11 +28,13 @@ import {
 import { aFechaLocal, aIsoLocal, hoySinHora } from '../../shared/formulario/fechas';
 import { ColumnaTabla } from '../../shared/tabla/columna';
 import { EstadoTabla, Tabla } from '../../shared/tabla/tabla';
+import { CargosTiposService } from '../ajustes/cargos-tipos.service';
 import { CargosService } from './cargos.service';
 
 interface FormularioCargo {
   ciudadanos_id: FormControl<number | null>;
-  nombre: FormControl<string>;
+  /** El cargo se elige del catalogo; ya no se teclea. */
+  tipo_cargo_id: FormControl<number | null>;
   descripcion: FormControl<string>;
   fecha: FormControl<Date | null>;
 }
@@ -48,7 +50,7 @@ interface FormularioCargo {
     FormsModule,
     DialogModule,
     ButtonModule,
-    InputTextModule,
+    SelectModule,
     TextareaModule,
     DatePickerModule,
     MessageModule,
@@ -58,6 +60,7 @@ interface FormularioCargo {
 })
 export class Cargos {
   private readonly servicio = inject(CargosService);
+  private readonly catalogo = inject(CargosTiposService);
   private readonly avisos = inject(NotificacionesService);
 
   /**
@@ -78,6 +81,13 @@ export class Cargos {
 
   /** Unico filtro que admite la API de cargos. */
   readonly filtroCiudadano = signal<number | null>(null);
+
+  /**
+   * Solo los cargos ACTIVOS: desactivar uno sirve justo para dejar de ofrecerlo
+   * en nombramientos nuevos sin tocar los ya registrados. El servidor tambien lo
+   * valida, esto es para no ofrecer lo que va a rechazar.
+   */
+  readonly tiposActivos = signal<CargoTipo[]>([]);
 
   readonly dialogoAbierto = signal(false);
   readonly guardando = signal(false);
@@ -107,16 +117,21 @@ export class Cargos {
 
   readonly formulario = new FormGroup<FormularioCargo>({
     ciudadanos_id: new FormControl<number | null>(null, { validators: [Validators.required] }),
-    nombre: new FormControl('', {
-      nonNullable: true,
-      validators: [Validators.required, Validators.maxLength(255)],
-    }),
+    tipo_cargo_id: new FormControl<number | null>(null, { validators: [Validators.required] }),
     descripcion: new FormControl('', {
       nonNullable: true,
       validators: [Validators.required, Validators.maxLength(255)],
     }),
     fecha: new FormControl<Date | null>(null, { validators: [Validators.required] }),
   });
+
+  constructor() {
+    // Una sola vez al entrar a la pantalla: la ruta es lazy, asi que volver
+    // desde Ajustes recrea el componente y trae los cargos recien agregados.
+    this.catalogo.listar().subscribe({
+      next: (tipos) => this.tiposActivos.set(tipos.filter((t) => t.activo)),
+    });
+  }
 
   /** Lo llama la tabla al cambiar pagina u orden. */
   cargar(estado: EstadoTabla): void {
@@ -183,10 +198,32 @@ export class Cargos {
 
     this.formulario.reset({
       ciudadanos_id: c?.ciudadanos_id ?? null,
-      nombre: c?.nombre ?? '',
+      tipo_cargo_id: c?.tipo_cargo_id ?? null,
       descripcion: c?.descripcion ?? '',
       fecha: c ? aFechaLocal(c.fecha) : hoySinHora(),
     });
+  }
+
+  /**
+   * Al elegir un cargo, su descripcion se precarga.
+   *
+   * Solo si el delegado no ha escrito nada suyo: es un punto de partida, no una
+   * imposicion, y pisar lo que alguien acaba de redactar seria peor que no
+   * ayudar. El servidor aplica la misma regla al guardar.
+   */
+  alElegirCargo(): void {
+    const elegido = this.formulario.controls.tipo_cargo_id.value;
+    const tipo = this.tiposActivos().find((t) => t.id === elegido);
+
+    if (!tipo) {
+      return;
+    }
+
+    const descripcion = this.formulario.controls.descripcion;
+
+    if (descripcion.pristine || descripcion.value.trim() === '') {
+      descripcion.setValue(tipo.descripcion);
+    }
   }
 
   guardar(): void {
@@ -199,9 +236,10 @@ export class Cargos {
     }
 
     const v = this.formulario.getRawValue();
+    // `nombre` no viaja: lo pone el servidor desde el catalogo.
     const cuerpo: GuardarCargo = {
       ciudadanos_id: v.ciudadanos_id!,
-      nombre: v.nombre.trim(),
+      tipo_cargo_id: v.tipo_cargo_id!,
       descripcion: v.descripcion.trim(),
       fecha: aIsoLocal(v.fecha!),
     };

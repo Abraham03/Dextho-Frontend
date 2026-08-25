@@ -5,6 +5,7 @@ export * from './estatus';
 export * from './ciudadano';
 export * from './multa';
 export * from './cargo';
+export * from './cargo-tipo';
 export * from './tarea';
 export * from './documento';
 export * from './dashboard';
