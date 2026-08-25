@@ -39,3 +39,24 @@ export function hoySinHora(): Date {
 export function sinHora(fecha: Date): Date {
   return new Date(fecha.getFullYear(), fecha.getMonth(), fecha.getDate());
 }
+
+/**
+ * Anios CUMPLIDOS entre dos fechas, o `null` si la primera es posterior.
+ *
+ * No basta con restar los anios: quien ingreso en diciembre de 2020 no lleva
+ * cinco anios en agosto de 2025, lleva cuatro. Se compara tambien mes y dia,
+ * igual que se calcula una edad.
+ *
+ * Las dos fechas deben venir a medianoche local (`aFechaLocal`, `hoySinHora`):
+ * comparar una fecha del padron contra un `new Date()` con hora haria que el
+ * aniversario "no llegara" hasta la medianoche siguiente.
+ */
+export function aniosCumplidos(desde: Date, hasta: Date = hoySinHora()): number | null {
+  if (desde.getTime() > hasta.getTime()) return null;
+
+  const cumplidoEsteAnio =
+    hasta.getMonth() > desde.getMonth() ||
+    (hasta.getMonth() === desde.getMonth() && hasta.getDate() >= desde.getDate());
+
+  return hasta.getFullYear() - desde.getFullYear() - (cumplidoEsteAnio ? 0 : 1);
+}

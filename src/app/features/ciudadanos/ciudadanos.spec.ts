@@ -124,6 +124,159 @@ describe('Ciudadanos', () => {
     peticion.flush(paginaDePrueba([]));
   });
 
+  it('la ficha se arma con la fila del listado, sin pedir nada al servidor', async () => {
+    await montar([
+      ciudadanoDePrueba({
+        curp: 'HECA900304MDFRRN05',
+        telefono: '722 123 4567',
+        domicilio: 'Calle Hidalgo 12',
+        estatus: { id: 1, nombre: 'Activo', descripcion: '', fecha_emitida: null },
+        multas_adeudadas: 2,
+        total_adeudado: 350,
+      }),
+    ]);
+
+    componente.abrirDetalle(componente.filas()[0]);
+
+    // Ninguna peticion: `show` daria MENOS datos que esta fila —no calcula los
+    // adeudos— y una llamada de mas. Lo verifica ademas el `http.verify()`.
+    http.expectNone((p) => p.url.startsWith('/ciudadanos/'));
+
+    const datos = componente.ficha().flatMap((grupo) => grupo.datos);
+    const valor = (etiqueta: string) => datos.find((d) => d.etiqueta === etiqueta)?.valor;
+
+    expect(valor('Nombre completo')).toBe('Ana Hernández Cruz');
+    expect(valor('CURP')).toBe('HECA900304MDFRRN05');
+    // Sin desplazamiento a UTC: el 4 de marzo, no el 3.
+    expect(valor('Fecha de nacimiento')).toBe('04/03/1990');
+    expect(valor('Vive en la comunidad')).toBe('Sí');
+
+    // Grupo, estatus y baja van en la cabecera, no como filas de datos.
+    expect(componente.iniciales()).toBe('AH');
+    expect(componente.etiquetas().map((e) => e.texto)).toEqual(['Grupo 3', 'Activo']);
+
+    expect(componente.adeudos()).toMatchObject({ multas: 2, alCorriente: false });
+    expect(componente.adeudos()?.total).toContain('350');
+  });
+
+  it('marca como al corriente al ciudadano sin multas', async () => {
+    await montar([ciudadanoDePrueba({ multas_adeudadas: 0, total_adeudado: 0 })]);
+
+    componente.abrirDetalle(componente.filas()[0]);
+
+    expect(componente.adeudos()?.alCorriente).toBe(true);
+  });
+
+  it('etiqueta la baja en la cabecera', async () => {
+    await montar([ciudadanoDePrueba({ activo: false })]);
+
+    componente.abrirDetalle(componente.filas()[0]);
+
+    expect(componente.etiquetas().map((e) => e.texto)).toContain('Dado de baja');
+  });
+
+  it('deja el telefono marcable, sin los espacios de la captura', async () => {
+    await montar([ciudadanoDePrueba({ telefono: '722 123 4567' })]);
+
+    componente.abrirDetalle(componente.filas()[0]);
+    const telefono = componente
+      .ficha()
+      .flatMap((grupo) => grupo.datos)
+      .find((d) => d.etiqueta === 'Teléfono');
+
+    expect(telefono?.valor).toBe('722 123 4567');
+    expect(telefono?.enlace).toBe('tel:7221234567');
+  });
+
+  it('la ficha calcula la antiguedad en anios cumplidos', async () => {
+    await montar([ciudadanoDePrueba({ fecha_ingreso: '2020-12-01' })]);
+
+    // Solo se finge `Date`: fingir los temporizadores rompe la programacion
+    // interna de Angular.
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      vi.setSystemTime(new Date(2026, 7, 25)); // 25 de agosto de 2026
+      componente.abrirDetalle(componente.filas()[0]);
+
+      const datos = componente.ficha().flatMap((grupo) => grupo.datos);
+      // Diciembre de 2020 a agosto de 2026 son CINCO años, no seis: el
+      // aniversario todavía no llega.
+      expect(datos.find((d) => d.etiqueta === 'Antigüedad')?.valor).toBe('5 años');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('la ficha no dice «0 años» durante el primer ano ni sin fecha de ingreso', async () => {
+    await montar([ciudadanoDePrueba({ fecha_ingreso: '2026-06-10' })]);
+
+    vi.useFakeTimers({ toFake: ['Date'] });
+    try {
+      vi.setSystemTime(new Date(2026, 7, 25));
+      componente.abrirDetalle(componente.filas()[0]);
+      const antiguedad = () =>
+        componente
+          .ficha()
+          .flatMap((grupo) => grupo.datos)
+          .find((d) => d.etiqueta === 'Antigüedad')?.valor;
+
+      expect(antiguedad()).toBe('Menos de un año');
+
+      componente.abrirDetalle({ ...componente.filas()[0], fecha_ingreso: null });
+      expect(antiguedad()).toBe('Sin registrar');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('marca los opcionales vacios en vez de pintarlos como un valor mas', async () => {
+    await montar();
+
+    componente.abrirDetalle(componente.filas()[0]);
+    const datos = componente.ficha().flatMap((grupo) => grupo.datos);
+    const hueco = (etiqueta: string) => datos.find((d) => d.etiqueta === etiqueta);
+
+    for (const etiqueta of ['CURP', 'Teléfono', 'Domicilio']) {
+      expect(hueco(etiqueta)).toMatchObject({ valor: 'Sin registrar', vacio: true });
+    }
+
+    // Un telefono ausente no es marcable.
+    expect(hueco('Teléfono')?.enlace).toBeUndefined();
+    // La relacion `estatus` es opcional: sin ella, no hay etiqueta que pintar.
+    expect(componente.etiquetas().map((e) => e.texto)).toEqual(['Grupo 3']);
+  });
+
+  it('la ficha omite el bloque de adeudos cuando no vienen calculados', async () => {
+    await montar();
+
+    componente.abrirDetalle(componente.filas()[0]);
+
+    // `multas_adeudadas` y `total_adeudado` solo existen en el listado. Pintar
+    // «0 multas» sobre un dato que nadie calculo diria que esta al corriente.
+    expect(componente.adeudos()).toBeNull();
+  });
+
+  it('editar desde la ficha la cierra y abre el formulario del mismo ciudadano', async () => {
+    await montar();
+
+    componente.abrirDetalle(componente.filas()[0]);
+    componente.editarDesdeDetalle();
+
+    expect(componente.detalle()).toBeNull();
+    expect(componente.dialogoAbierto()).toBe(true);
+    expect(componente.editando()?.id).toBe(7);
+  });
+
+  it('representante y vive_pueblo salen de la tabla pero siguen en la exportacion', async () => {
+    await montar();
+
+    // Estan fuera de la pantalla, no fuera del Excel: el archivo exportado es el
+    // que la delegacion archiva.
+    const fuera = componente.columnas.filter((c) => c.soloExportacion).map((c) => c.campo);
+    expect(fuera).toEqual(['vive_pueblo', 'representante']);
+    expect(componente.columnas.every((c) => c.exportable !== false)).toBe(true);
+  });
+
   it('al cambiar un filtro vuelve a la pagina 1', async () => {
     await montar();
 

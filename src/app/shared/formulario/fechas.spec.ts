@@ -1,4 +1,4 @@
-import { aFechaLocal, aIsoLocal, hoySinHora, sinHora } from './fechas';
+import { aFechaLocal, aIsoLocal, aniosCumplidos, hoySinHora, sinHora } from './fechas';
 
 describe('aFechaLocal', () => {
   it('interpreta la fecha en hora local, no en UTC', () => {
@@ -53,5 +53,29 @@ describe('hoySinHora / sinHora', () => {
     const limpia = sinHora(new Date(2026, 7, 17, 19, 27, 19));
     expect(aIsoLocal(limpia)).toBe('2026-08-17');
     expect(limpia.getHours()).toBe(0);
+  });
+});
+
+describe('aniosCumplidos', () => {
+  const hasta = new Date(2026, 7, 25); // 25 de agosto de 2026
+
+  it('cuenta los años ya cumplidos', () => {
+    expect(aniosCumplidos(new Date(2020, 7, 25), hasta)).toBe(6);
+    expect(aniosCumplidos(new Date(2020, 0, 15), hasta)).toBe(6);
+  });
+
+  it('no cuenta el año en curso si el aniversario no ha llegado', () => {
+    // Ingresó en diciembre de 2020: en agosto de 2026 lleva cinco años, no seis.
+    expect(aniosCumplidos(new Date(2020, 11, 1), hasta)).toBe(5);
+    // Un día antes del aniversario tampoco cuenta.
+    expect(aniosCumplidos(new Date(2020, 7, 26), hasta)).toBe(5);
+  });
+
+  it('devuelve cero cuando aún no ha pasado un año', () => {
+    expect(aniosCumplidos(new Date(2026, 0, 10), hasta)).toBe(0);
+  });
+
+  it('devuelve null si la fecha es posterior', () => {
+    expect(aniosCumplidos(new Date(2027, 0, 1), hasta)).toBeNull();
   });
 });
