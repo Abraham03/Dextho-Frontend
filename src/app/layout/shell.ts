@@ -66,7 +66,8 @@ export class Shell {
     { etiqueta: 'Documentos', ruta: '/documentos', icono: 'pi-file' },
     { etiqueta: 'Multas', ruta: '/multas', icono: 'pi-dollar' },
     { etiqueta: 'Cargos', ruta: '/cargos', icono: 'pi-briefcase' },
-    { etiqueta: 'Estatus', ruta: '/estatus', icono: 'pi-tags', soloAdmin: true },
+    // Estatus no esta aqui: es un catalogo que se toca de tarde en tarde, y vive
+    // en Ajustes junto a los demas (constancias, cargos, sede).
   ];
 
   /**

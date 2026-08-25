@@ -4,19 +4,31 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { ConfirmationService, MessageService } from 'primeng/api';
 import { providePrimeNG } from 'primeng/config';
 
-import { Cargo } from '../../core/api/modelos';
+import { Cargo, CargoTipo } from '../../core/api/modelos';
 import { Cargos } from './cargos';
 
 /**
  * Pruebas de la pantalla de cargos.
  *
  * Lo que fijan: que el filtro viaje como `ciudadano_id`, que el cuerpo use
- * `ciudadanos_id`, y que el borrado —que aqui es FISICO— pase por confirmacion.
+ * `ciudadanos_id`, que el cargo se elija del catalogo (y `nombre` NO viaje: lo
+ * pone el servidor), y que el borrado —que aqui es FISICO— pase por
+ * confirmacion.
  */
+
+const TIPO_CARGO: CargoTipo = {
+  id: 2,
+  nombre: 'Tesorero',
+  descripcion: 'Maneja la caja del comité de agua.',
+  orden: 0,
+  activo: true,
+  nombramientos: 1,
+};
 
 function cargoDePrueba(parcial: Partial<Cargo> = {}): Cargo {
   return {
     id: 4,
+    tipo_cargo_id: TIPO_CARGO.id,
     nombre: 'Tesorero',
     descripcion: 'Maneja la caja del comité de agua.',
     fecha: '2024-01-15',
@@ -96,11 +108,17 @@ describe('Cargos', () => {
     await fixture.whenStable();
   }
 
+  /** El desplegable de cargos se llena del catalogo al construir el componente. */
+  function drenarCatalogo(): void {
+    http.expectOne((p) => p.url === '/cargos-tipos').flush({ data: [TIPO_CARGO] });
+  }
+
   async function montar(filas: Cargo[] = [cargoDePrueba()]): Promise<void> {
     fixture = TestBed.createComponent(Cargos);
     componente = fixture.componentInstance;
     await fixture.whenStable();
 
+    drenarCatalogo();
     http.expectOne((p) => p.url === '/cargos').flush(paginaDePrueba(filas));
     await fixture.whenStable();
   }
@@ -125,6 +143,8 @@ describe('Cargos', () => {
   it('la carga inicial no manda filtros que la API no entiende', async () => {
     fixture = TestBed.createComponent(Cargos);
     await fixture.whenStable();
+
+    drenarCatalogo();
 
     const peticion = http.expectOne((p) => p.url === '/cargos');
 
@@ -159,7 +179,7 @@ describe('Cargos', () => {
     componente.poblarFormulario();
     componente.formulario.patchValue({
       ciudadanos_id: 7,
-      nombre: '  Tesorero  ',
+      tipo_cargo_id: TIPO_CARGO.id,
       descripcion: '  Maneja la caja.  ',
       fecha: new Date(2026, 0, 31),
     });
@@ -168,9 +188,11 @@ describe('Cargos', () => {
 
     const peticion = http.expectOne('/cargos');
     expect(peticion.request.method).toBe('POST');
+    // `nombre` NO viaja: lo pone el servidor desde el catalogo. Mandarlo desde
+    // aqui reabriria la puerta al texto libre que se quiso cerrar.
     expect(peticion.request.body).toEqual({
       ciudadanos_id: 7,
-      nombre: 'Tesorero',
+      tipo_cargo_id: 2,
       descripcion: 'Maneja la caja.',
       // Enero, y el día 31 no retrocede al 30 por pasar por UTC.
       fecha: '2026-01-31',
@@ -179,6 +201,54 @@ describe('Cargos', () => {
     peticion.flush({ data: cargoDePrueba() });
     http.expectOne((p) => p.url === '/cargos').flush(paginaDePrueba([]));
     await drenarSelector();
+  });
+
+  it('precarga la descripcion del catalogo al elegir un cargo', async () => {
+    await montar();
+
+    componente.abrirAlta();
+    componente.poblarFormulario();
+    componente.formulario.controls.tipo_cargo_id.setValue(TIPO_CARGO.id);
+    componente.alElegirCargo();
+
+    expect(componente.formulario.controls.descripcion.value).toBe(TIPO_CARGO.descripcion);
+
+    await drenarSelector();
+  });
+
+  /* Es un punto de partida, no una imposicion. */
+  it('no pisa la descripcion que ya escribio el delegado', async () => {
+    await montar();
+
+    componente.abrirAlta();
+    componente.poblarFormulario();
+
+    const descripcion = componente.formulario.controls.descripcion;
+    descripcion.setValue('Tesorero del comité de agua, periodo 2026-2029.');
+    descripcion.markAsDirty();
+
+    componente.formulario.controls.tipo_cargo_id.setValue(TIPO_CARGO.id);
+    componente.alElegirCargo();
+
+    expect(descripcion.value).toBe('Tesorero del comité de agua, periodo 2026-2029.');
+
+    await drenarSelector();
+  });
+
+  /* Desactivar un cargo sirve para dejar de ofrecerlo sin tocar el historial. */
+  it('no ofrece los cargos desactivados', async () => {
+    fixture = TestBed.createComponent(Cargos);
+    componente = fixture.componentInstance;
+    await fixture.whenStable();
+
+    http
+      .expectOne((p) => p.url === '/cargos-tipos')
+      .flush({ data: [TIPO_CARGO, { ...TIPO_CARGO, id: 9, nombre: 'Vocal', activo: false }] });
+
+    http.expectOne((p) => p.url === '/cargos').flush(paginaDePrueba([]));
+    await fixture.whenStable();
+
+    expect(componente.tiposActivos().map((t) => t.id)).toEqual([TIPO_CARGO.id]);
   });
 
   it('el borrado es físico: no se envía nada hasta confirmar', async () => {

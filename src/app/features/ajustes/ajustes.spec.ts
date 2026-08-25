@@ -1,6 +1,7 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 import { ConfirmationService, MessageService } from 'primeng/api';
 import { providePrimeNG } from 'primeng/config';
 
@@ -52,6 +53,9 @@ describe('Ajustes', () => {
       providers: [
         provideHttpClient(),
         provideHttpClientTesting(),
+        // El indice enlaza a /estatus con routerLink: sin Router, el template
+        // no llega a renderizarse.
+        provideRouter([]),
         providePrimeNG({}),
         MessageService,
         ConfirmationService,

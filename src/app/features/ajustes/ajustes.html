@@ -1,64 +1,113 @@
 <div class="mx-auto flex max-w-5xl flex-col gap-6 p-4">
   <header class="flex flex-wrap items-start justify-between gap-4">
     <div>
-      <h1 class="text-2xl font-semibold text-surface-900 dark:text-surface-0">
-        Ajustes de la delegación
-      </h1>
-      <p class="mt-1 text-sm text-surface-600 dark:text-surface-300">
-        La sede, quién firma y qué constancias se emiten. Los cambios se aplican a la siguiente
-        constancia que se emita; las ya entregadas no cambian.
+      <h1 class="text-2xl font-semibold text-surface-900">Ajustes de la delegación</h1>
+      <p class="mt-1 text-sm text-surface-600">
+        La sede, quién firma, qué constancias se emiten y los catálogos del padrón. Los cambios se
+        aplican a la siguiente constancia que se emita; las ya entregadas no cambian.
       </p>
       @if (actualizado()) {
-        <p class="mt-1 text-xs text-surface-500 dark:text-surface-400">
-          Última modificación: {{ actualizado() }}
-        </p>
+        <p class="mt-1 text-xs text-surface-500">Última modificación: {{ actualizado() }}</p>
       }
     </div>
   </header>
 
-  <!--
-    Dos pestañas y no una pantalla larga: la sede se toca una vez al año y el
-    catálogo de constancias, cada vez que el municipio pide una nueva.
-  -->
-  <div class="flex gap-1 border-b border-surface-200 dark:border-surface-700">
+  @if (pestana() !== 'indice') {
     <button
       type="button"
-      class="border-b-2 px-4 py-2 text-sm font-medium transition-colors"
-      [class]="
-        pestana() === 'sede'
-          ? 'border-primary text-primary'
-          : 'border-transparent text-surface-600 hover:text-surface-900 dark:text-surface-300 dark:hover:text-surface-0'
-      "
-      (click)="pestana.set('sede')"
+      class="-mb-2 flex w-fit items-center gap-2 text-sm text-surface-600 transition-colors hover:text-primary"
+      (click)="volverAlIndice()"
     >
-      <i class="pi pi-building mr-2"></i>Sede y firmantes
+      <i class="pi pi-arrow-left"></i>Ajustes
     </button>
-    <button
-      type="button"
-      class="border-b-2 px-4 py-2 text-sm font-medium transition-colors"
-      [class]="
-        pestana() === 'constancias'
-          ? 'border-primary text-primary'
-          : 'border-transparent text-surface-600 hover:text-surface-900 dark:text-surface-300 dark:hover:text-surface-0'
-      "
-      (click)="abrirCatalogo()"
-    >
-      <i class="pi pi-file-edit mr-2"></i>Constancias
-      @if (plantillas().length > 0) {
-        <span
-          class="ml-2 rounded-full bg-surface-200 px-2 py-0.5 text-xs text-surface-700 dark:bg-surface-700 dark:text-surface-100"
-        >
-          {{ plantillas().length }}
-        </span>
-      }
-    </button>
-  </div>
+  }
 
-  @if (pestana() === 'constancias') {
+  @if (pestana() === 'indice') {
+    <!--
+      Índice y no una pantalla larga: son cuatro cosas que se tocan en momentos
+      muy distintos —la sede una vez al año, el catálogo de constancias cada vez
+      que el municipio pide una nueva— y mezclarlas obligaba a buscar.
+    -->
+    <div class="grid gap-3 sm:grid-cols-2">
+      <button
+        type="button"
+        class="flex items-start gap-4 rounded-border border border-surface-200 bg-surface-0 p-4 text-left transition-colors hover:border-primary hover:bg-surface-50"
+        (click)="pestana.set('sede')"
+      >
+        <i class="pi pi-building mt-1 text-xl text-primary"></i>
+        <div class="min-w-0">
+          <p class="font-medium text-surface-900">Sede y firmantes</p>
+          <p class="mt-1 text-sm text-surface-600">
+            Nombre de la delegación, municipio, escudo y quién firma las constancias.
+          </p>
+        </div>
+      </button>
+
+      <button
+        type="button"
+        class="flex items-start gap-4 rounded-border border border-surface-200 bg-surface-0 p-4 text-left transition-colors hover:border-primary hover:bg-surface-50"
+        (click)="abrirCatalogo()"
+      >
+        <i class="pi pi-file-edit mt-1 text-xl text-primary"></i>
+        <div class="min-w-0">
+          <p class="flex flex-wrap items-center gap-2 font-medium text-surface-900">
+            Constancias
+            @if (plantillas().length > 0) {
+              <span class="rounded-full bg-surface-200 px-2 py-0.5 text-xs text-surface-700">
+                {{ plantillas().length }}
+              </span>
+            }
+          </p>
+          <p class="mt-1 text-sm text-surface-600">
+            Qué documentos emite la delegación y con qué texto.
+          </p>
+        </div>
+      </button>
+
+      <button
+        type="button"
+        class="flex items-start gap-4 rounded-border border border-surface-200 bg-surface-0 p-4 text-left transition-colors hover:border-primary hover:bg-surface-50"
+        (click)="abrirCargos()"
+      >
+        <i class="pi pi-id-card mt-1 text-xl text-primary"></i>
+        <div class="min-w-0">
+          <p class="flex flex-wrap items-center gap-2 font-medium text-surface-900">
+            Cargos
+            @if (cargosTipos().length > 0) {
+              <span class="rounded-full bg-surface-200 px-2 py-0.5 text-xs text-surface-700">
+                {{ cargosTipos().length }}
+              </span>
+            }
+          </p>
+          <p class="mt-1 text-sm text-surface-600">
+            Los cargos que se pueden elegir al registrar un nombramiento.
+          </p>
+        </div>
+      </button>
+
+      <!--
+        Estatus tiene pantalla propia desde antes, con su listado y su
+        exportación. Aquí se enlaza en vez de duplicar el mismo CRUD en dos
+        sitios que luego habría que mantener a la vez.
+      -->
+      <a
+        routerLink="/estatus"
+        class="flex items-start gap-4 rounded-border border border-surface-200 bg-surface-0 p-4 text-left no-underline transition-colors hover:border-primary hover:bg-surface-50"
+      >
+        <i class="pi pi-tags mt-1 text-xl text-primary"></i>
+        <div class="min-w-0">
+          <p class="font-medium text-surface-900">Estatus</p>
+          <p class="mt-1 text-sm text-surface-600">
+            Las situaciones en que puede estar un ciudadano del padrón.
+          </p>
+        </div>
+      </a>
+    </div>
+  } @else if (pestana() === 'constancias') {
     <!-- Catálogo: qué constancias emite la delegación. Son datos, no código. -->
     <section class="flex flex-col gap-4">
       <div class="flex flex-wrap items-center justify-between gap-3">
-        <p class="text-sm text-surface-600 dark:text-surface-300">
+        <p class="text-sm text-surface-600">
           Cada constancia lleva su propio texto. Los datos que no están en el padrón —un oficio, un
           predio— se definen como campos y se capturan al emitirla.
         </p>
@@ -71,37 +120,33 @@
       </div>
 
       @if (cargandoPlantillas()) {
-        <p class="text-surface-600 dark:text-surface-300">Cargando…</p>
+        <p class="text-surface-600">Cargando…</p>
       } @else {
         <div class="flex flex-col gap-2">
           @for (plantilla of plantillas(); track plantilla.clave) {
             <div
-              class="flex flex-wrap items-start gap-3 rounded-border border border-surface-200 bg-surface-0 p-3 dark:border-surface-700 dark:bg-surface-900"
+              class="flex flex-wrap items-start gap-3 rounded-border border border-surface-200 bg-surface-0 p-3"
             >
               <div class="min-w-0 flex-1">
                 <div class="flex flex-wrap items-center gap-2">
-                  <span class="font-medium text-surface-900 dark:text-surface-0">
+                  <span class="font-medium text-surface-900">
                     {{ plantilla.titulo }}
                   </span>
                   @if (!plantilla.activo) {
-                    <span
-                      class="rounded-full bg-surface-200 px-2 py-0.5 text-xs text-surface-700 dark:bg-surface-700 dark:text-surface-100"
-                    >
+                    <span class="rounded-full bg-surface-200 px-2 py-0.5 text-xs text-surface-700">
                       Desactivada
                     </span>
                   }
                   @if (plantilla.con_fotografia) {
-                    <span
-                      class="rounded-full bg-blue-100 px-2 py-0.5 text-xs text-blue-800 dark:bg-blue-900 dark:text-blue-100"
-                    >
+                    <span class="rounded-full bg-blue-100 px-2 py-0.5 text-xs text-blue-800">
                       Con fotografía
                     </span>
                   }
                 </div>
-                <p class="mt-1 line-clamp-2 text-sm text-surface-600 dark:text-surface-300">
+                <p class="mt-1 line-clamp-2 text-sm text-surface-600">
                   {{ plantilla.cuerpo }}
                 </p>
-                <p class="mt-1 text-xs text-surface-500 dark:text-surface-400">
+                <p class="mt-1 text-xs text-surface-500">
                   <code>{{ plantilla.clave }}</code>
                   @if (plantilla.campos.length > 0) {
                     · {{ plantilla.campos.length }} dato(s) al emitir
@@ -135,15 +180,96 @@
         </div>
       }
     </section>
+  } @else if (pestana() === 'cargos') {
+    <!--
+      Catálogo de cargos: delegado, tesorero, comité… Antes el cargo se tecleaba
+      en cada nombramiento y el padrón heredado acabó con «Secretarioo» junto a
+      «Secretario».
+    -->
+    <section class="flex flex-col gap-4">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <p class="text-sm text-surface-600">
+          Estos son los cargos que se pueden elegir al registrar un nombramiento. Su descripción se
+          precarga en el formulario y allí puede ajustarse.
+        </p>
+        <p-button
+          label="Nuevo cargo"
+          icon="pi pi-plus"
+          [disabled]="sinConexion()"
+          (onClick)="nuevoCargoTipo()"
+        />
+      </div>
+
+      @if (cargandoCargos()) {
+        <p class="text-surface-600">Cargando…</p>
+      } @else if (cargosTipos().length === 0) {
+        <p class="text-surface-600">
+          El catálogo está vacío. Sin cargos aquí no se pueden registrar nombramientos.
+        </p>
+      } @else {
+        <div class="flex flex-col gap-2">
+          @for (tipo of cargosTipos(); track tipo.id) {
+            <div
+              class="flex flex-wrap items-start gap-3 rounded-border border border-surface-200 bg-surface-0 p-3"
+            >
+              <div class="min-w-0 flex-1">
+                <div class="flex flex-wrap items-center gap-2">
+                  <span class="font-medium text-surface-900">
+                    {{ tipo.nombre }}
+                  </span>
+                  @if (!tipo.activo) {
+                    <span class="rounded-full bg-surface-200 px-2 py-0.5 text-xs text-surface-700">
+                      Desactivado
+                    </span>
+                  }
+                </div>
+                @if (tipo.descripcion) {
+                  <p class="mt-1 line-clamp-2 text-sm text-surface-600">
+                    {{ tipo.descripcion }}
+                  </p>
+                }
+                <p class="mt-1 text-xs text-surface-500">
+                  @if (tipo.nombramientos) {
+                    {{ tipo.nombramientos }} nombramiento(s)
+                  } @else {
+                    Sin nombramientos
+                  }
+                </p>
+              </div>
+
+              <div class="table-actions flex gap-1">
+                <p-button
+                  icon="pi pi-pencil"
+                  severity="secondary"
+                  [text]="true"
+                  [rounded]="true"
+                  pTooltip="Editar"
+                  ariaLabel="Editar"
+                  (onClick)="editarCargoTipo(tipo)"
+                />
+                <p-button
+                  icon="pi pi-trash"
+                  severity="danger"
+                  [text]="true"
+                  [rounded]="true"
+                  [disabled]="sinConexion()"
+                  pTooltip="Eliminar"
+                  ariaLabel="Eliminar"
+                  (onClick)="confirmarBorradoCargo(tipo)"
+                />
+              </div>
+            </div>
+          }
+        </div>
+      }
+    </section>
   } @else if (cargando()) {
     <p class="text-surface-500">Cargando…</p>
   } @else {
     <form [formGroup]="formulario" (ngSubmit)="guardar()" novalidate class="flex flex-col gap-8">
       <!-- Sede ------------------------------------------------------------ -->
       <section class="flex flex-col gap-4">
-        <h2 class="border-b border-surface-200 pb-2 text-lg font-medium dark:border-surface-700">
-          Sede
-        </h2>
+        <h2 class="border-b border-surface-200 pb-2 text-lg font-medium">Sede</h2>
 
         <div class="grid gap-4 sm:grid-cols-2">
           <div class="flex flex-col gap-1.5">
@@ -152,7 +278,7 @@
             >
             <input pInputText id="nombre_delegacion" formControlName="nombre_delegacion" />
             @if (mensaje('nombre_delegacion', 'El nombre'); as e) {
-              <small class="text-red-700 dark:text-red-300">{{ e }}</small>
+              <small class="text-red-700">{{ e }}</small>
             }
           </div>
 
@@ -161,7 +287,7 @@
             <input pInputText id="lugar_expedicion" formControlName="lugar_expedicion" />
             <small class="text-surface-500">Como aparece en «Se expide en…».</small>
             @if (mensaje('lugar_expedicion', 'El lugar'); as e) {
-              <small class="text-red-700 dark:text-red-300">{{ e }}</small>
+              <small class="text-red-700">{{ e }}</small>
             }
           </div>
 
@@ -169,7 +295,7 @@
             <label for="municipio" class="text-sm font-medium">Municipio</label>
             <input pInputText id="municipio" formControlName="municipio" />
             @if (mensaje('municipio', 'El municipio'); as e) {
-              <small class="text-red-700 dark:text-red-300">{{ e }}</small>
+              <small class="text-red-700">{{ e }}</small>
             }
           </div>
 
@@ -177,18 +303,14 @@
             <label for="estado" class="text-sm font-medium">Estado</label>
             <input pInputText id="estado" formControlName="estado" />
             @if (mensaje('estado', 'El estado'); as e) {
-              <small class="text-red-700 dark:text-red-300">{{ e }}</small>
+              <small class="text-red-700">{{ e }}</small>
             }
           </div>
         </div>
 
         <!-- Escudo -->
-        <div
-          class="flex flex-wrap items-center gap-4 rounded-border border border-surface-200 p-4 dark:border-surface-700"
-        >
-          <div
-            class="flex h-24 w-24 items-center justify-center rounded-border bg-surface-100 dark:bg-surface-800"
-          >
+        <div class="flex flex-wrap items-center gap-4 rounded-border border border-surface-200 p-4">
+          <div class="flex h-24 w-24 items-center justify-center rounded-border bg-surface-100">
             @if (escudo()) {
               <img [src]="escudo()" alt="Escudo de la delegación" class="max-h-20 max-w-20" />
             } @else {
@@ -233,16 +355,14 @@
 
       <!-- Firmantes ------------------------------------------------------- -->
       <section class="flex flex-col gap-4">
-        <h2 class="border-b border-surface-200 pb-2 text-lg font-medium dark:border-surface-700">
-          Quién firma
-        </h2>
+        <h2 class="border-b border-surface-200 pb-2 text-lg font-medium">Quién firma</h2>
 
         <div class="grid gap-4 sm:grid-cols-2">
           <div class="flex flex-col gap-1.5">
             <label for="delegado_nombre" class="text-sm font-medium">Delegado</label>
             <input pInputText id="delegado_nombre" formControlName="delegado_nombre" />
             @if (mensaje('delegado_nombre', 'El nombre del delegado'); as e) {
-              <small class="text-red-700 dark:text-red-300">{{ e }}</small>
+              <small class="text-red-700">{{ e }}</small>
             }
           </div>
 
@@ -250,7 +370,7 @@
             <label for="delegado_cargo" class="text-sm font-medium">Cargo</label>
             <input pInputText id="delegado_cargo" formControlName="delegado_cargo" />
             @if (mensaje('delegado_cargo', 'El cargo'); as e) {
-              <small class="text-red-700 dark:text-red-300">{{ e }}</small>
+              <small class="text-red-700">{{ e }}</small>
             }
           </div>
 
@@ -273,7 +393,7 @@
 
       <!-- Cierre común a todas las constancias -------------------------- -->
       <section class="flex flex-col gap-4">
-        <h2 class="border-b border-surface-200 pb-2 text-lg font-medium dark:border-surface-700">
+        <h2 class="border-b border-surface-200 pb-2 text-lg font-medium">
           Cierre de las constancias
         </h2>
 
@@ -287,7 +407,7 @@
             <ul class="grid gap-x-6 gap-y-1 sm:grid-cols-2">
               @for (m of marcadores; track m.token) {
                 <li>
-                  <code class="rounded bg-surface-100 px-1 dark:bg-surface-800">{{ m.token }}</code>
+                  <code class="rounded bg-surface-100 px-1">{{ m.token }}</code>
                   — {{ m.describe }}
                 </li>
               }
@@ -298,21 +418,21 @@
         <div class="flex flex-col gap-1.5">
           <label for="leyenda" class="text-sm font-medium">Leyenda final</label>
           <textarea pTextarea id="leyenda" formControlName="leyenda" rows="2"></textarea>
-          <small class="text-surface-500 dark:text-surface-400">
+          <small class="text-surface-500">
             El párrafo que cierra el documento, antes de las firmas.
           </small>
           @if (mensaje('leyenda', 'La leyenda'); as e) {
-            <small class="text-red-700 dark:text-red-300">{{ e }}</small>
+            <small class="text-red-700">{{ e }}</small>
           }
         </div>
 
         <div class="flex flex-col gap-1.5">
           <label for="pie_pagina" class="text-sm font-medium">
-            Pie de página <span class="text-surface-500 dark:text-surface-400">(opcional)</span>
+            Pie de página <span class="text-surface-500">(opcional)</span>
           </label>
           <textarea pTextarea id="pie_pagina" formControlName="pie_pagina" rows="2"></textarea>
           @if (mensaje('pie_pagina', 'El pie'); as e) {
-            <small class="text-red-700 dark:text-red-300">{{ e }}</small>
+            <small class="text-red-700">{{ e }}</small>
           }
         </div>
       </section>
@@ -357,17 +477,13 @@
       <div class="flex flex-col gap-1.5">
         <label for="p-titulo" class="text-sm font-medium">Título</label>
         <input pInputText id="p-titulo" formControlName="titulo" />
-        <small class="text-surface-500 dark:text-surface-400">
-          Es el encabezado que se imprime.
-        </small>
+        <small class="text-surface-500"> Es el encabezado que se imprime. </small>
       </div>
 
       <div class="flex flex-col gap-1.5">
         <label for="p-clave" class="text-sm font-medium">Clave</label>
         <input pInputText id="p-clave" formControlName="clave" placeholder="buena-conducta" />
-        <small class="text-surface-500 dark:text-surface-400">
-          Va en la dirección. Minúsculas, números y guiones.
-        </small>
+        <small class="text-surface-500"> Va en la dirección. Minúsculas, números y guiones. </small>
       </div>
     </div>
 
@@ -381,7 +497,7 @@
         optionValue="clave"
         appendTo="body"
       />
-      <small class="text-surface-500 dark:text-surface-400">
+      <small class="text-surface-500">
         Qué debe cumplir el ciudadano. El sistema lo comprueba antes de emitir.
       </small>
     </div>
@@ -389,15 +505,13 @@
     <div class="flex flex-col gap-1.5">
       <label for="p-cuerpo" class="text-sm font-medium">Texto de la constancia</label>
       <textarea pTextarea id="p-cuerpo" formControlName="cuerpo" rows="5"></textarea>
-      <small class="text-surface-500 dark:text-surface-400">
+      <small class="text-surface-500">
         Use los marcadores de la pestaña anterior, y los campos que defina abajo.
       </small>
     </div>
 
     <!-- Datos que no estan en el padron y captura el delegado al emitir. -->
-    <div
-      class="flex flex-col gap-2 rounded-border border border-surface-200 p-3 dark:border-surface-700"
-    >
+    <div class="flex flex-col gap-2 rounded-border border border-surface-200 p-3">
       <div class="flex items-center justify-between">
         <span class="text-sm font-medium">Datos que se capturan al emitir</span>
         <p-button
@@ -411,7 +525,7 @@
       </div>
 
       @if (camposPlantilla().length === 0) {
-        <p class="text-sm text-surface-500 dark:text-surface-400">
+        <p class="text-sm text-surface-500">
           Ninguno: la constancia se arma solo con datos del padrón.
         </p>
       }
@@ -419,7 +533,7 @@
       @for (campo of camposPlantilla(); track $index) {
         <div class="flex flex-wrap items-end gap-2">
           <div class="flex min-w-32 flex-1 flex-col gap-1">
-            <label class="text-xs text-surface-600 dark:text-surface-300">Etiqueta</label>
+            <label class="text-xs text-surface-600">Etiqueta</label>
             <input
               pInputText
               [ngModel]="campo.etiqueta"
@@ -428,7 +542,7 @@
             />
           </div>
           <div class="flex min-w-32 flex-1 flex-col gap-1">
-            <label class="text-xs text-surface-600 dark:text-surface-300">Marcador</label>
+            <label class="text-xs text-surface-600">Marcador</label>
             <input
               pInputText
               [ngModel]="campo.clave"
@@ -438,7 +552,7 @@
             />
           </div>
           <div class="flex w-32 flex-col gap-1">
-            <label class="text-xs text-surface-600 dark:text-surface-300">Tipo</label>
+            <label class="text-xs text-surface-600">Tipo</label>
             <p-select
               [options]="tiposDeCampo"
               [ngModel]="campo.tipo"
@@ -495,6 +609,106 @@
         [label]="guardandoPlantilla() ? 'Guardando…' : 'Guardar constancia'"
         icon="pi pi-check"
         [disabled]="guardandoPlantilla() || sinConexion()"
+      />
+    </div>
+  </form>
+</p-dialog>
+
+<!--
+  Editor del catálogo de cargos.
+
+  Renombrar aquí NO reescribe los nombramientos ya registrados: cada uno guarda
+  el nombre y la descripción del día en que se firmó.
+-->
+<p-dialog
+  [visible]="editorCargoAbierto()"
+  (visibleChange)="editorCargoAbierto.set($event)"
+  [modal]="true"
+  [draggable]="false"
+  [style]="{ width: '34rem' }"
+  [breakpoints]="{ '640px': '95vw' }"
+  [header]="cargoEnEdicion() ? 'Editar cargo' : 'Nuevo cargo'"
+>
+  <form
+    [formGroup]="formularioCargoTipo"
+    (ngSubmit)="guardarCargoTipo()"
+    novalidate
+    class="flex flex-col gap-4 pt-2"
+  >
+    <div class="flex flex-col gap-1.5">
+      <label for="cargo_nombre" class="text-sm font-medium">Nombre del cargo</label>
+      <input
+        pInputText
+        id="cargo_nombre"
+        formControlName="nombre"
+        placeholder="Delegado, Tesorero, Comité de agua…"
+        maxlength="255"
+        class="w-full"
+      />
+      @if (mensajeCargo('nombre', 'El nombre'); as e) {
+        <small class="text-red-600">{{ e }}</small>
+      }
+    </div>
+
+    <div class="flex flex-col gap-1.5">
+      <label for="cargo_descripcion" class="text-sm font-medium">Descripción</label>
+      <textarea
+        pTextarea
+        id="cargo_descripcion"
+        formControlName="descripcion"
+        placeholder="Qué implica el cargo. Se precarga al registrar un nombramiento."
+        rows="3"
+        maxlength="255"
+        class="w-full"
+      ></textarea>
+      @if (mensajeCargo('descripcion', 'La descripción', 'f'); as e) {
+        <small class="text-red-600">{{ e }}</small>
+      }
+    </div>
+
+    <div class="grid gap-4 sm:grid-cols-2">
+      <div class="flex flex-col gap-1.5">
+        <label for="cargo_orden" class="text-sm font-medium">Orden</label>
+        <input
+          pInputText
+          id="cargo_orden"
+          type="number"
+          formControlName="orden"
+          min="0"
+          max="9999"
+          class="w-full"
+        />
+        <small class="text-surface-500">Posición en el desplegable. Menor, más arriba.</small>
+      </div>
+
+      <div class="flex items-start gap-2 pt-7">
+        <p-checkbox inputId="cargo_activo" formControlName="activo" [binary]="true" />
+        <div class="flex flex-col">
+          <label for="cargo_activo" class="text-sm font-medium">Activo</label>
+          <!--
+            Desactivar es la alternativa a borrar cuando ya hay nombramientos:
+            deja de ofrecerse sin tocar el historial.
+          -->
+          <small class="text-surface-500"
+            >Si se desactiva, deja de ofrecerse en nombramientos nuevos.</small
+          >
+        </div>
+      </div>
+    </div>
+
+    <div class="flex justify-end gap-2 pt-2">
+      <p-button
+        label="Cancelar"
+        severity="secondary"
+        [text]="true"
+        type="button"
+        (onClick)="editorCargoAbierto.set(false)"
+      />
+      <p-button
+        type="submit"
+        [label]="guardandoCargo() ? 'Guardando…' : 'Guardar cargo'"
+        icon="pi pi-check"
+        [disabled]="guardandoCargo() || sinConexion()"
       />
     </div>
   </form>

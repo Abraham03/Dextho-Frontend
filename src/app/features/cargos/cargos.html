@@ -63,16 +63,31 @@
 
     <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
       <div class="flex flex-col gap-1.5 sm:col-span-2">
-        <label for="nombre" class="text-sm font-medium">Cargo</label>
-        <input
-          pInputText
-          id="nombre"
-          formControlName="nombre"
-          placeholder="Delegado, tesorero, comité…"
-          maxlength="255"
-          class="w-full"
+        <label for="tipo_cargo_id" class="text-sm font-medium">Cargo</label>
+        <!--
+          Del catálogo, no escrito a mano: así dejó de ser posible el
+          «Secretarioo» que arrastra el padrón heredado. Se agregan cargos
+          nuevos desde Ajustes → Cargos.
+        -->
+        <p-select
+          inputId="tipo_cargo_id"
+          formControlName="tipo_cargo_id"
+          [options]="tiposActivos()"
+          optionLabel="nombre"
+          optionValue="id"
+          placeholder="Seleccione el cargo"
+          [filter]="tiposActivos().length > 8"
+          filterBy="nombre"
+          appendTo="body"
+          styleClass="w-full"
+          (onChange)="alElegirCargo()"
         />
-        @if (mensaje('nombre', 'El nombre del cargo'); as e) {
+        @if (tiposActivos().length === 0) {
+          <small class="text-surface-500">
+            No hay cargos en el catálogo. Un administrador puede agregarlos en Ajustes → Cargos.
+          </small>
+        }
+        @if (mensaje('tipo_cargo_id', 'El cargo'); as e) {
           <small class="text-red-600">{{ e }}</small>
         }
       </div>
@@ -104,7 +119,7 @@
         pTextarea
         id="descripcion"
         formControlName="descripcion"
-        placeholder="Qué implica el cargo, periodo, acuerdos"
+        placeholder="Se llena al elegir el cargo; puede ajustarla"
         rows="3"
         maxlength="255"
         class="w-full"
