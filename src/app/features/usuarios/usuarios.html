@@ -1,0 +1,146 @@
+<!--
+  Pantalla solo para ADMIN (la ruta lleva `adminGuard`). El listado trae activos
+  y deshabilitados a la vez —la API de usuarios no filtra por `enabled`—, así que
+  la segunda acción de cada fila cambia según cómo esté esa fila.
+-->
+<app-tabla
+  #tabla
+  titulo="Usuarios"
+  descripcion="Quién puede entrar al sistema y con qué permisos."
+  nombreArchivo="usuarios"
+  textoNuevo="Nuevo Usuario"
+  [conBusqueda]="false"
+  [columnas]="columnas"
+  [filas]="filas()"
+  [cargando]="cargando()"
+  [servidor]="true"
+  [total]="total()"
+  [porPagina]="25"
+  [proveedorExportacion]="exportarTodo"
+  [iconoEliminar]="iconoAccion"
+  [tooltipEliminar]="tooltipAccion"
+  [severidadEliminar]="severidadAccion"
+  (cambioEstado)="cargar($event)"
+  (nuevo)="abrirAlta()"
+  (editar)="abrirEdicion($event)"
+  (eliminar)="alternarEstado($event)"
+/>
+
+<p-dialog
+  [visible]="dialogoAbierto()"
+  (visibleChange)="dialogoAbierto.set($event)"
+  [header]="editando() ? 'Editar Usuario' : 'Crear Usuario'"
+  [modal]="true"
+  [draggable]="false"
+  (onShow)="poblarFormulario()"
+  [style]="{ width: '34rem' }"
+  [breakpoints]="{ '960px': '75vw', '640px': '95vw' }"
+>
+  <form [formGroup]="formulario" (ngSubmit)="guardar()" novalidate class="flex flex-col gap-4 pt-2">
+    @if (erroresGenerales().length > 0) {
+      <p-message severity="error" styleClass="w-full">
+        <ul class="list-inside list-disc text-sm">
+          @for (error of erroresGenerales(); track error) {
+            <li>{{ error }}</li>
+          }
+        </ul>
+      </p-message>
+    }
+
+    @if (editandoseASiMismo()) {
+      <p-message severity="warn" styleClass="w-full text-sm">
+        Está editando su propia cuenta. No puede deshabilitarla ni quitarse el rol ADMIN.
+      </p-message>
+    }
+
+    <div class="flex flex-col gap-1.5">
+      <label for="username" class="text-sm font-medium">Usuario</label>
+      <input
+        pInputText
+        id="username"
+        formControlName="username"
+        autocomplete="username"
+        maxlength="255"
+        class="w-full"
+      />
+      @if (mensaje('username', 'El usuario'); as e) {
+        <small class="text-red-600">{{ e }}</small>
+      }
+    </div>
+
+    <div class="flex flex-col gap-1.5">
+      <label for="password" class="text-sm font-medium">Contraseña</label>
+      <input
+        pInputText
+        id="password"
+        type="password"
+        formControlName="password"
+        autocomplete="new-password"
+        maxlength="72"
+        class="w-full"
+      />
+      @if (editando()) {
+        <!-- La API no devuelve ni el hash: no hay nada que precargar. -->
+        <small class="text-surface-500">Déjela vacía para conservar la contraseña actual.</small>
+      } @else {
+        <small class="text-surface-500">Entre 8 y 72 caracteres.</small>
+      }
+      @if (mensaje('password', 'La contraseña', 'f'); as e) {
+        <small class="text-red-600">{{ e }}</small>
+      }
+    </div>
+
+    <div class="flex flex-col gap-1.5">
+      <label for="roles" class="text-sm font-medium">Roles</label>
+      <!--
+        ADMIN administra usuarios y catálogos; USER opera el padrón. El sistema
+        actual exige ADMIN para todo, y por eso su rol USER no sirve de nada.
+      -->
+      <p-multiselect
+        inputId="roles"
+        formControlName="roles"
+        [options]="opcionesRol"
+        optionLabel="label"
+        optionValue="value"
+        placeholder="Seleccione al menos un rol"
+        display="chip"
+        [showToggleAll]="false"
+        styleClass="w-full"
+        appendTo="body"
+      />
+      @if (mensaje('roles', 'Los roles'); as e) {
+        <small class="text-red-600">{{ e }}</small>
+      }
+    </div>
+
+    <div class="flex flex-col gap-1.5">
+      <label for="enabled" class="text-sm font-medium">Estado</label>
+      <p-select
+        inputId="enabled"
+        formControlName="enabled"
+        [options]="opcionesEnabled"
+        optionLabel="label"
+        optionValue="value"
+        styleClass="w-full"
+        appendTo="body"
+      />
+    </div>
+
+    <div class="mt-2 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+      <p-button
+        type="button"
+        label="Salir"
+        severity="secondary"
+        [outlined]="true"
+        (onClick)="dialogoAbierto.set(false)"
+      />
+      <p-button
+        type="submit"
+        [label]="editando() ? 'Actualizar' : 'Guardar'"
+        icon="pi pi-check"
+        [disabled]="sinConexion()"
+        [loading]="guardando()"
+      />
+    </div>
+  </form>
+</p-dialog>

@@ -1,0 +1,216 @@
+<!--
+  Sin buscador: `GET /multas` no acepta `?q=`. Para llegar a las multas de una
+  persona está el selector Grupo → Ciudadano, que es como se pregunta de verdad
+  («¿qué debe Fulano, del grupo 3?»).
+-->
+<app-tabla
+  #tabla
+  titulo="Multas"
+  descripcion="Multas del padrón. El listado y los filtros los resuelve el servidor."
+  nombreArchivo="multas"
+  textoNuevo="Nueva Multa"
+  [conBusqueda]="false"
+  [columnas]="columnas"
+  [filas]="filas()"
+  [cargando]="cargando()"
+  [servidor]="true"
+  [total]="total()"
+  [porPagina]="25"
+  [proveedorExportacion]="exportarTodo"
+  [iconoEliminar]="viendoCanceladas() ? 'pi pi-replay' : 'pi pi-ban'"
+  [tooltipEliminar]="viendoCanceladas() ? 'Reactivar' : 'Cancelar'"
+  [severidadEliminar]="viendoCanceladas() ? 'success' : 'danger'"
+  (cambioEstado)="cargar($event)"
+  (nuevo)="abrirAlta()"
+  (editar)="abrirEdicion($event)"
+  (eliminar)="alternarCancelacion($event)"
+>
+  <div filtros class="flex w-full flex-wrap items-end gap-2">
+    <!-- El selector ocupa dos columnas propias; por eso va en su propio bloque. -->
+    <div class="w-full min-w-64 sm:w-96">
+      <app-selector-ciudadano
+        idBase="filtro"
+        [ngModel]="filtroCiudadano()"
+        (ngModelChange)="filtroCiudadano.set($event); aplicarFiltros()"
+        [ngModelOptions]="{ standalone: true }"
+      />
+    </div>
+
+    <p-select
+      [options]="opcionesPagado"
+      [ngModel]="filtroPagado()"
+      (ngModelChange)="filtroPagado.set($event); aplicarFiltros()"
+      [ngModelOptions]="{ standalone: true }"
+      optionLabel="label"
+      optionValue="value"
+      placeholder="Pagadas y pendientes"
+      [showClear]="true"
+      styleClass="min-w-48 flex-1 sm:flex-none"
+      ariaLabel="Filtrar por estado de pago"
+    />
+    <p-select
+      [options]="opcionesActivo"
+      [ngModel]="filtroActivo()"
+      (ngModelChange)="filtroActivo.set($event); aplicarFiltros()"
+      [ngModelOptions]="{ standalone: true }"
+      optionLabel="label"
+      optionValue="value"
+      styleClass="min-w-36 flex-1 sm:flex-none"
+      ariaLabel="Filtrar por situación"
+    />
+  </div>
+</app-tabla>
+
+<p-dialog
+  [visible]="dialogoAbierto()"
+  (visibleChange)="dialogoAbierto.set($event)"
+  [header]="editando() ? 'Editar Multa' : 'Registrar Multa'"
+  [modal]="true"
+  [draggable]="false"
+  (onShow)="poblarFormulario()"
+  [style]="{ width: '42rem' }"
+  [breakpoints]="{ '960px': '80vw', '640px': '95vw' }"
+>
+  <form [formGroup]="formulario" (ngSubmit)="guardar()" novalidate class="flex flex-col gap-4 pt-2">
+    @if (erroresGenerales().length > 0) {
+      <p-message severity="error" styleClass="w-full">
+        <ul class="list-inside list-disc text-sm">
+          @for (error of erroresGenerales(); track error) {
+            <li>{{ error }}</li>
+          }
+        </ul>
+      </p-message>
+    }
+
+    <fieldset>
+      <legend class="mb-2 text-sm font-semibold text-surface-600">¿A quién se multa?</legend>
+      <app-selector-ciudadano idBase="multa" formControlName="ciudadanos_id" />
+      @if (mensaje('ciudadanos_id', 'El ciudadano'); as e) {
+        <small class="text-red-600">{{ e }}</small>
+      }
+    </fieldset>
+
+    <div class="flex flex-col gap-1.5">
+      <label for="descripcion" class="text-sm font-medium">Motivo</label>
+      <input
+        pInputText
+        id="descripcion"
+        formControlName="descripcion"
+        placeholder="Por qué se multa"
+        maxlength="255"
+        class="w-full"
+      />
+      @if (mensaje('descripcion', 'El motivo'); as e) {
+        <small class="text-red-600">{{ e }}</small>
+      }
+    </div>
+
+    <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
+      <div class="flex flex-col gap-1.5">
+        <label for="monto" class="text-sm font-medium">Monto</label>
+        <!-- Moneda con dos decimales: el backend rechaza más de dos. -->
+        <p-inputnumber
+          inputId="monto"
+          formControlName="monto"
+          mode="currency"
+          currency="MXN"
+          locale="es-MX"
+          [min]="0"
+          [max]="montoMaximo"
+          [minFractionDigits]="2"
+          [maxFractionDigits]="2"
+          styleClass="w-full"
+        />
+        @if (mensaje('monto', 'El monto'); as e) {
+          <small class="text-red-600">{{ e }}</small>
+        }
+      </div>
+
+      <div class="flex flex-col gap-1.5">
+        <label for="fecha_emitida" class="text-sm font-medium">Fecha de emisión</label>
+        <p-datepicker
+          inputId="fecha_emitida"
+          formControlName="fecha_emitida"
+          dateFormat="dd/mm/yy"
+          [showIcon]="true"
+          [showButtonBar]="true"
+          appendTo="body"
+          styleClass="w-full"
+        />
+        @if (mensaje('fecha_emitida', 'La fecha de emisión', 'f'); as e) {
+          <small class="text-red-600">{{ e }}</small>
+        }
+      </div>
+
+      <div class="flex flex-col gap-1.5">
+        <label for="fecha_limite" class="text-sm font-medium">Fecha límite</label>
+        <!-- No puede ser anterior a la emisión: la misma regla del servidor. -->
+        <p-datepicker
+          inputId="fecha_limite"
+          formControlName="fecha_limite"
+          dateFormat="dd/mm/yy"
+          [showIcon]="true"
+          [showButtonBar]="true"
+          [minDate]="minimoDesdeEmision()"
+          appendTo="body"
+          styleClass="w-full"
+        />
+        @if (mensaje('fecha_limite', 'La fecha límite', 'f'); as e) {
+          <small class="text-red-600">{{ e }}</small>
+        }
+      </div>
+    </div>
+
+    <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+      <div class="flex flex-col gap-1.5">
+        <label for="pagado" class="text-sm font-medium">¿Está pagada?</label>
+        <p-select
+          inputId="pagado"
+          formControlName="pagado"
+          [options]="opcionesSiNo"
+          optionLabel="label"
+          optionValue="value"
+          styleClass="w-full"
+          appendTo="body"
+        />
+      </div>
+
+      @if (estaPagada()) {
+        <div class="flex flex-col gap-1.5">
+          <label for="fecha_pagada" class="text-sm font-medium">Fecha de pago</label>
+          <p-datepicker
+            inputId="fecha_pagada"
+            formControlName="fecha_pagada"
+            dateFormat="dd/mm/yy"
+            [showIcon]="true"
+            [showButtonBar]="true"
+            [minDate]="minimoDesdeEmision()"
+            appendTo="body"
+            styleClass="w-full"
+          />
+          <small class="text-surface-500">Si se deja vacía, se registra la de hoy.</small>
+          @if (mensaje('fecha_pagada', 'La fecha de pago', 'f'); as e) {
+            <small class="text-red-600">{{ e }}</small>
+          }
+        </div>
+      }
+    </div>
+
+    <div class="mt-2 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+      <p-button
+        type="button"
+        label="Salir"
+        severity="secondary"
+        [outlined]="true"
+        (onClick)="dialogoAbierto.set(false)"
+      />
+      <p-button
+        type="submit"
+        [label]="editando() ? 'Actualizar' : 'Guardar'"
+        icon="pi pi-check"
+        [disabled]="sinConexion()"
+        [loading]="guardando()"
+      />
+    </div>
+  </form>
+</p-dialog>

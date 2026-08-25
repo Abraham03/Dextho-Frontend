@@ -1,0 +1,266 @@
+<!--
+  Dos diferencias con las demás pantallas: no hay botón de editar —la API no
+  tiene `update` para documentos— y la primera acción de la fila abre el visor.
+  Tampoco hay buscador: `GET /documentos` solo filtra por ciudadano y tipo.
+-->
+<app-tabla
+  #tabla
+  titulo="Documentos"
+  descripcion="Documentos escaneados del padrón. El listado lo resuelve el servidor."
+  nombreArchivo="documentos"
+  textoNuevo="Subir Documento"
+  [conBusqueda]="false"
+  [columnas]="columnas"
+  [filas]="filas()"
+  [cargando]="cargando()"
+  [servidor]="true"
+  [total]="total()"
+  [porPagina]="25"
+  [proveedorExportacion]="exportarTodo"
+  iconoEditar="pi pi-eye"
+  tooltipEditar="Ver documento"
+  [accionPrincipalDeLectura]="true"
+  tooltipEliminar="Eliminar"
+  (cambioEstado)="cargar($event)"
+  (nuevo)="abrirAlta()"
+  (editar)="abrirVisor($event)"
+  (eliminar)="confirmarBorrado($event)"
+>
+  <div filtros class="flex w-full flex-wrap items-end gap-2">
+    <div class="w-full min-w-64 sm:w-96">
+      <app-selector-ciudadano
+        idBase="filtro"
+        [ngModel]="filtroCiudadano()"
+        (ngModelChange)="filtroCiudadano.set($event); aplicarFiltros()"
+        [ngModelOptions]="{ standalone: true }"
+      />
+    </div>
+
+    <p-select
+      [options]="opcionesTipo"
+      [ngModel]="filtroTipo()"
+      (ngModelChange)="filtroTipo.set($event); aplicarFiltros()"
+      [ngModelOptions]="{ standalone: true }"
+      optionLabel="label"
+      optionValue="value"
+      placeholder="Todos los tipos"
+      [showClear]="true"
+      styleClass="min-w-44 flex-1 sm:flex-none"
+      ariaLabel="Filtrar por tipo de documento"
+    />
+  </div>
+</app-tabla>
+
+<!-- ============================ Alta ============================ -->
+<p-dialog
+  [visible]="dialogoAbierto()"
+  (visibleChange)="dialogoAbierto.set($event)"
+  header="Subir Documento"
+  [modal]="true"
+  [draggable]="false"
+  (onShow)="poblarFormulario()"
+  [style]="{ width: '42rem' }"
+  [breakpoints]="{ '960px': '80vw', '640px': '95vw' }"
+>
+  <form [formGroup]="formulario" (ngSubmit)="guardar()" novalidate class="flex flex-col gap-4 pt-2">
+    @if (erroresGenerales().length > 0) {
+      <p-message severity="error" styleClass="w-full">
+        <ul class="list-inside list-disc text-sm">
+          @for (error of erroresGenerales(); track error) {
+            <li>{{ error }}</li>
+          }
+        </ul>
+      </p-message>
+    }
+
+    <div class="flex flex-col gap-1.5">
+      <label for="archivo" class="text-sm font-medium">Archivo</label>
+      <!--
+        Input nativo en vez de p-fileupload: aquí el archivo viaja junto al resto
+        del formulario en un solo POST, no por su cuenta. La etiqueta hace de
+        botón para que el objetivo táctil sea grande.
+      -->
+      <input
+        id="archivo"
+        type="file"
+        accept=".pdf,.jpg,.jpeg,.png,.webp,.doc,.docx,.xls,.xlsx"
+        (change)="alElegirArchivo($event)"
+        class="w-full cursor-pointer rounded-md border border-surface-300 p-2 text-sm file:mr-3 file:cursor-pointer file:rounded file:border-0 file:bg-primary file:px-3 file:py-2 file:text-primary-contrast"
+      />
+      <small class="text-surface-500"
+        >{{ nombreArchivo() }} · Se admiten {{ extensionesTexto }}</small
+      >
+
+      @if (errorArchivo(); as e) {
+        <small class="text-red-600">{{ e }}</small>
+      }
+      @if (notaArchivo(); as nota) {
+        <!-- Lo que la aplicación hará sola: reducir la imagen antes de subirla. -->
+        <p-message severity="info" styleClass="w-full text-sm">{{ nota }}</p-message>
+      }
+      @if (avisoArchivo(); as aviso) {
+        <p-message severity="warn" styleClass="w-full text-sm">{{ aviso }}</p-message>
+      }
+    </div>
+
+    <fieldset>
+      <legend class="mb-2 text-sm font-semibold text-surface-600">
+        ¿De quién es el documento?
+      </legend>
+      <app-selector-ciudadano idBase="documento" formControlName="ciudadanos_id" />
+      @if (mensaje('ciudadanos_id', 'El ciudadano'); as e) {
+        <small class="text-red-600">{{ e }}</small>
+      }
+    </fieldset>
+
+    <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+      <div class="flex flex-col gap-1.5">
+        <label for="tipo_documento" class="text-sm font-medium">Tipo de documento</label>
+        <p-select
+          inputId="tipo_documento"
+          formControlName="tipo_documento"
+          [options]="opcionesTipo"
+          optionLabel="label"
+          optionValue="value"
+          placeholder="Seleccione el tipo"
+          styleClass="w-full"
+          appendTo="body"
+        />
+        @if (mensaje('tipo_documento', 'El tipo de documento'); as e) {
+          <small class="text-red-600">{{ e }}</small>
+        }
+      </div>
+
+      <div class="flex flex-col gap-1.5">
+        <label for="fecha_emitida" class="text-sm font-medium">Fecha de emisión</label>
+        <p-datepicker
+          inputId="fecha_emitida"
+          formControlName="fecha_emitida"
+          dateFormat="dd/mm/yy"
+          [showIcon]="true"
+          [showButtonBar]="true"
+          appendTo="body"
+          styleClass="w-full"
+        />
+        @if (mensaje('fecha_emitida', 'La fecha de emisión', 'f'); as e) {
+          <small class="text-red-600">{{ e }}</small>
+        }
+      </div>
+    </div>
+
+    <div class="flex flex-col gap-1.5">
+      <label for="descripcion" class="text-sm font-medium">Descripción</label>
+      <input
+        pInputText
+        id="descripcion"
+        formControlName="descripcion"
+        placeholder="Qué documento es y por qué se guarda"
+        maxlength="255"
+        class="w-full"
+      />
+      @if (mensaje('descripcion', 'La descripción', 'f'); as e) {
+        <small class="text-red-600">{{ e }}</small>
+      }
+    </div>
+
+    <div class="flex flex-col gap-1.5">
+      <label for="nombre_delegado" class="text-sm font-medium">Registra</label>
+      <input
+        pInputText
+        id="nombre_delegado"
+        formControlName="nombre_delegado"
+        maxlength="255"
+        class="w-full"
+      />
+      @if (mensaje('nombre_delegado', 'El nombre de quien registra'); as e) {
+        <small class="text-red-600">{{ e }}</small>
+      }
+    </div>
+
+    <div class="mt-2 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+      <p-button
+        type="button"
+        label="Salir"
+        severity="secondary"
+        [outlined]="true"
+        (onClick)="dialogoAbierto.set(false)"
+      />
+      <p-button
+        type="submit"
+        label="Subir"
+        icon="pi pi-upload"
+        [disabled]="sinConexion()"
+        [loading]="guardando()"
+      />
+    </div>
+  </form>
+</p-dialog>
+
+<!-- ============================ Visor ============================ -->
+<p-dialog
+  [visible]="visorAbierto()"
+  (visibleChange)="!$event && cerrarVisor()"
+  [header]="viendo()?.nombre_documento ?? 'Documento'"
+  [modal]="true"
+  [draggable]="false"
+  [style]="{ width: '70rem' }"
+  [breakpoints]="{ '1200px': '90vw', '640px': '98vw' }"
+>
+  <div class="flex min-h-64 flex-col gap-3">
+    @if (cargandoArchivo()) {
+      <div class="flex flex-1 items-center justify-center gap-2 py-16 text-surface-500">
+        <i class="pi pi-spin pi-spinner text-xl"></i> Descargando el archivo…
+      </div>
+    } @else {
+      @switch (vista()) {
+        @case ('pdf') {
+          <!-- 75vh: el visor nativo necesita altura explícita o colapsa a 0. -->
+          <embed
+            [src]="urlSegura()"
+            type="application/pdf"
+            class="h-[75vh] w-full rounded border border-surface-200"
+          />
+        }
+        @case ('imagen') {
+          <img
+            [src]="urlSegura()"
+            [alt]="viendo()?.descripcion ?? 'Documento'"
+            class="mx-auto max-h-[75vh] max-w-full rounded border border-surface-200 object-contain"
+          />
+        }
+        @case ('error') {
+          <p-message severity="error" styleClass="w-full">
+            El archivo no está disponible en el servidor. Los documentos anteriores a la migración
+            pueden tener su registro sin el archivo físico.
+          </p-message>
+        }
+        @default {
+          <div class="flex flex-1 flex-col items-center justify-center gap-3 py-12 text-center">
+            <i class="pi pi-file text-4xl text-surface-400"></i>
+            <p class="text-surface-600">
+              Este tipo de archivo no se puede ver aquí. Descárguelo para abrirlo.
+            </p>
+          </div>
+        }
+      }
+    }
+
+    <div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+      <p-button
+        type="button"
+        label="Cerrar"
+        severity="secondary"
+        [outlined]="true"
+        (onClick)="cerrarVisor()"
+      />
+      @if (vista() !== 'error' && !cargandoArchivo()) {
+        <p-button
+          type="button"
+          label="Descargar"
+          icon="pi pi-download"
+          (onClick)="descargarArchivo()"
+        />
+      }
+    </div>
+  </div>
+</p-dialog>

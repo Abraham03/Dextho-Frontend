@@ -1,0 +1,184 @@
+<section class="flex flex-col gap-4">
+  <header class="flex flex-wrap items-end justify-between gap-3">
+    <div class="min-w-0">
+      <h1 class="text-xl font-semibold sm:text-2xl">{{ titulo() }}</h1>
+      @if (descripcion()) {
+        <p class="text-sm text-surface-500">{{ descripcion() }}</p>
+      }
+    </div>
+
+    @if (puedeCrear()) {
+      <!-- Sin conexión no se puede dar de alta nada: §4.2, modo consulta. -->
+      <p-button
+        [label]="textoNuevo()"
+        icon="pi pi-plus"
+        [disabled]="sinConexion()"
+        [pTooltip]="sinConexion() ? 'No disponible sin conexión' : ''"
+        (onClick)="nuevo.emit()"
+        styleClass="shrink-0"
+      />
+    }
+  </header>
+
+  <div class="rounded-xl bg-surface-0 p-3 shadow-sm sm:p-4">
+    <!--
+      Barra de herramientas. En móvil el buscador ocupa toda la línea y los
+      botones de exportación caen debajo; a partir de sm van en la misma fila.
+    -->
+    <div class="mb-3 flex flex-wrap items-center gap-2">
+      @if (conBusqueda()) {
+        <p-iconfield class="min-w-0 flex-1 sm:max-w-xs">
+          <p-inputicon styleClass="pi pi-search" />
+          <input
+            pInputText
+            type="search"
+            class="w-full"
+            [placeholder]="marcadorBusqueda()"
+            [(ngModel)]="busqueda"
+            (input)="alBuscar(tabla)"
+            [attr.aria-label]="marcadorBusqueda()"
+          />
+        </p-iconfield>
+      }
+
+      <!-- Filtros propios de cada pantalla (grupo, estatus, activo…). -->
+      <ng-content select="[filtros]" />
+
+      <div class="ml-auto flex items-center gap-2">
+        <p-button
+          icon="pi pi-file-excel"
+          label="Excel"
+          severity="success"
+          [outlined]="true"
+          size="small"
+          pTooltip="Exportar a Excel"
+          [loading]="exportando()"
+          [disabled]="exportando()"
+          (onClick)="exportarExcel()"
+        />
+        <p-button
+          icon="pi pi-file-pdf"
+          label="PDF"
+          severity="danger"
+          [outlined]="true"
+          size="small"
+          pTooltip="Exportar a PDF"
+          [loading]="exportando()"
+          [disabled]="exportando()"
+          (onClick)="exportarPdf()"
+        />
+      </div>
+    </div>
+
+    <!-- El desbordamiento horizontal se queda dentro de este contenedor: la página nunca hace scroll lateral. -->
+    <div class="overflow-x-auto">
+      <p-table
+        #tabla
+        [value]="filas()"
+        [columns]="columnas()"
+        [loading]="cargando()"
+        [lazy]="servidor()"
+        [totalRecords]="servidor() ? total() : filas().length"
+        [paginator]="true"
+        [rows]="porPagina()"
+        [rowsPerPageOptions]="[10, 25, 50, 100]"
+        [globalFilterFields]="camposBusqueda()"
+        [showCurrentPageReport]="true"
+        currentPageReportTemplate="Mostrando {first} a {last} de {totalRecords}"
+        dataKey="id"
+        styleClass="p-datatable-sm"
+        (onLazyLoad)="alCargarPerezoso($event)"
+      >
+        <ng-template #header>
+          <tr>
+            @for (columna of columnas(); track columna.campo) {
+              <th
+                [class]="clasesColumna(columna)"
+                [style.width]="columna.ancho"
+                [pSortableColumn]="columna.ordenable ? campoDeOrden(columna) : undefined"
+              >
+                {{ columna.encabezado }}
+                @if (columna.ordenable) {
+                  <p-sortIcon [field]="campoDeOrden(columna)" />
+                }
+              </th>
+            }
+            @if (hayAcciones()) {
+              <th class="text-center" style="width: 8rem">Acciones</th>
+            }
+          </tr>
+        </ng-template>
+
+        <ng-template #body let-fila>
+          <tr>
+            @for (columna of columnas(); track columna.campo) {
+              <td [class]="clasesColumna(columna)">{{ celda(fila, columna) }}</td>
+            }
+            @if (hayAcciones()) {
+              <td class="text-center">
+                <!-- Botones de 44 px: los del sistema actual son iconos diminutos, inservibles con el dedo. -->
+                <div class="flex justify-center gap-1">
+                  @if (puedeEditar()) {
+                    <p-button
+                      [icon]="iconoEditar()"
+                      severity="secondary"
+                      [text]="true"
+                      [rounded]="true"
+                      [disabled]="bloquearPrincipal()"
+                      [pTooltip]="
+                        bloquearPrincipal() ? 'No disponible sin conexión' : tooltipEditar()
+                      "
+                      [ariaLabel]="tooltipEditar()"
+                      (onClick)="editar.emit(fila)"
+                    />
+                  }
+                  @if (puedeAccionExtra()) {
+                    <!-- No escribe nada, asi que sigue disponible sin conexion. -->
+                    <p-button
+                      [icon]="iconoExtra()"
+                      severity="secondary"
+                      [text]="true"
+                      [rounded]="true"
+                      [pTooltip]="tooltipExtra()"
+                      [ariaLabel]="tooltipExtra()"
+                      (onClick)="accionExtra.emit(fila)"
+                    />
+                  }
+                  @if (puedeEliminar()) {
+                    <p-button
+                      [icon]="aspecto(iconoEliminar(), fila)"
+                      [severity]="aspecto(severidadEliminar(), fila)"
+                      [text]="true"
+                      [rounded]="true"
+                      [disabled]="sinConexion()"
+                      [pTooltip]="
+                        sinConexion()
+                          ? 'No disponible sin conexión'
+                          : aspecto(tooltipEliminar(), fila)
+                      "
+                      [ariaLabel]="aspecto(tooltipEliminar(), fila)"
+                      (onClick)="eliminar.emit(fila)"
+                    />
+                  }
+                </div>
+              </td>
+            }
+          </tr>
+        </ng-template>
+
+        <ng-template #emptymessage>
+          <tr>
+            <td [attr.colspan]="numeroColumnas()" class="py-10 text-center text-surface-500">
+              <i class="pi pi-inbox mb-2 block text-2xl"></i>
+              @if (busqueda) {
+                Ningún resultado coincide con «{{ busqueda }}».
+              } @else {
+                Sin registros.
+              }
+            </td>
+          </tr>
+        </ng-template>
+      </p-table>
+    </div>
+  </div>
+</section>

@@ -1,0 +1,505 @@
+<app-tabla
+  #tabla
+  titulo="Ciudadanos"
+  descripcion="Padrón de la delegación. La búsqueda y el filtrado los resuelve el servidor."
+  nombreArchivo="ciudadanos"
+  textoNuevo="Nuevo Ciudadano"
+  marcadorBusqueda="Buscar por nombre o apellidos…"
+  [columnas]="columnas"
+  [filas]="filas()"
+  [cargando]="cargando()"
+  [servidor]="true"
+  [total]="total()"
+  [porPagina]="25"
+  [proveedorExportacion]="exportarTodo"
+  [iconoEliminar]="viendoBajas() ? 'pi pi-replay' : 'pi pi-trash'"
+  [tooltipEliminar]="viendoBajas() ? 'Reactivar' : 'Dar de baja'"
+  [severidadEliminar]="viendoBajas() ? 'success' : 'danger'"
+  [puedeAccionExtra]="true"
+  iconoExtra="pi pi-file-pdf"
+  tooltipExtra="Emitir constancia"
+  (cambioEstado)="cargar($event)"
+  (nuevo)="abrirAlta()"
+  (editar)="abrirEdicion($event)"
+  (eliminar)="alternarBaja($event)"
+  (accionExtra)="abrirConstancias($event)"
+>
+  <!--
+    Filtros propios. En móvil ocupan la línea completa; a partir de sm se reparten
+    junto al buscador. El sistema actual no tiene ninguno en pantalla, pese a que
+    el backend viejo ya exponía filtros por estatus y por grupo.
+  -->
+  <div filtros class="flex w-full flex-wrap gap-2 sm:w-auto">
+    <p-select
+      [options]="grupos"
+      [ngModel]="filtroGrupo()"
+      (ngModelChange)="filtroGrupo.set($event); aplicarFiltros()"
+      [ngModelOptions]="{ standalone: true }"
+      optionLabel="label"
+      optionValue="value"
+      placeholder="Todos los grupos"
+      [showClear]="true"
+      styleClass="min-w-40 flex-1 sm:flex-none"
+      ariaLabel="Filtrar por grupo"
+    />
+    <p-select
+      [options]="catalogoEstatus()"
+      [ngModel]="filtroEstatus()"
+      (ngModelChange)="filtroEstatus.set($event); aplicarFiltros()"
+      [ngModelOptions]="{ standalone: true }"
+      optionLabel="nombre"
+      optionValue="id"
+      placeholder="Todos los estatus"
+      [showClear]="true"
+      styleClass="min-w-40 flex-1 sm:flex-none"
+      ariaLabel="Filtrar por estatus"
+    />
+    <p-select
+      [options]="opcionesActivo"
+      [ngModel]="filtroActivo()"
+      (ngModelChange)="filtroActivo.set($event); aplicarFiltros()"
+      [ngModelOptions]="{ standalone: true }"
+      optionLabel="label"
+      optionValue="value"
+      styleClass="min-w-36 flex-1 sm:flex-none"
+      ariaLabel="Filtrar por situación"
+    />
+  </div>
+</app-tabla>
+
+<p-dialog
+  [visible]="dialogoAbierto()"
+  (visibleChange)="dialogoAbierto.set($event)"
+  [header]="editando() ? 'Editar Ciudadano' : 'Crear Ciudadano'"
+  [modal]="true"
+  [draggable]="false"
+  (onShow)="poblarFormulario()"
+  [style]="{ width: '46rem' }"
+  [breakpoints]="{ '960px': '80vw', '640px': '95vw' }"
+>
+  <form [formGroup]="formulario" (ngSubmit)="guardar()" novalidate class="flex flex-col gap-4 pt-2">
+    @if (erroresGenerales().length > 0) {
+      <p-message severity="error" styleClass="w-full">
+        <ul class="list-inside list-disc text-sm">
+          @for (error of erroresGenerales(); track error) {
+            <li>{{ error }}</li>
+          }
+        </ul>
+      </p-message>
+    }
+
+    <fieldset class="flex flex-col gap-3">
+      <legend class="mb-1 text-sm font-semibold text-surface-600">Nombre completo</legend>
+      <!-- Una columna en móvil, tres en escritorio. -->
+      <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <div class="flex flex-col gap-1.5">
+          <label for="nombre" class="text-sm font-medium">Nombre</label>
+          <input pInputText id="nombre" formControlName="nombre" maxlength="255" class="w-full" />
+          @if (mensaje('nombre', 'El nombre'); as e) {
+            <small class="text-red-600">{{ e }}</small>
+          }
+        </div>
+        <div class="flex flex-col gap-1.5">
+          <label for="apellido_p" class="text-sm font-medium">Apellido Paterno</label>
+          <input
+            pInputText
+            id="apellido_p"
+            formControlName="apellido_p"
+            maxlength="255"
+            class="w-full"
+          />
+          @if (mensaje('apellido_p', 'El apellido paterno'); as e) {
+            <small class="text-red-600">{{ e }}</small>
+          }
+        </div>
+        <div class="flex flex-col gap-1.5">
+          <label for="apellido_m" class="text-sm font-medium">Apellido Materno</label>
+          <input
+            pInputText
+            id="apellido_m"
+            formControlName="apellido_m"
+            maxlength="255"
+            class="w-full"
+          />
+          @if (mensaje('apellido_m', 'El apellido materno'); as e) {
+            <small class="text-red-600">{{ e }}</small>
+          }
+        </div>
+      </div>
+    </fieldset>
+
+    <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+      <div class="flex flex-col gap-1.5">
+        <label for="fecha_nacimiento" class="text-sm font-medium">Fecha de Nacimiento</label>
+        <p-datepicker
+          inputId="fecha_nacimiento"
+          formControlName="fecha_nacimiento"
+          dateFormat="dd/mm/yy"
+          [showIcon]="true"
+          [showButtonBar]="true"
+          [maxDate]="ayer"
+          appendTo="body"
+          styleClass="w-full"
+        />
+        @if (mensaje('fecha_nacimiento', 'La fecha de nacimiento', 'f'); as e) {
+          <small class="text-red-600">{{ e }}</small>
+        }
+      </div>
+      <div class="flex flex-col gap-1.5">
+        <label for="fecha_ingreso" class="text-sm font-medium">Fecha de Ingreso</label>
+        <!-- El minimo sale de la fecha de nacimiento elegida: el backend rechaza
+             un ingreso anterior al nacimiento. -->
+        <p-datepicker
+          inputId="fecha_ingreso"
+          formControlName="fecha_ingreso"
+          dateFormat="dd/mm/yy"
+          [showIcon]="true"
+          [showButtonBar]="true"
+          [minDate]="minimoIngreso()"
+          [maxDate]="hoy"
+          appendTo="body"
+          styleClass="w-full"
+        />
+        @if (mensaje('fecha_ingreso', 'La fecha de ingreso', 'f'); as e) {
+          <small class="text-red-600">{{ e }}</small>
+        }
+      </div>
+    </div>
+
+    <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+      <div class="flex flex-col gap-1.5">
+        <label for="grupo" class="text-sm font-medium">Grupo</label>
+        <p-select
+          inputId="grupo"
+          formControlName="grupo"
+          [options]="grupos"
+          optionLabel="label"
+          optionValue="value"
+          placeholder="Seleccione el grupo"
+          styleClass="w-full"
+          appendTo="body"
+        />
+        @if (mensaje('grupo', 'El grupo'); as e) {
+          <small class="text-red-600">{{ e }}</small>
+        }
+      </div>
+      <div class="flex flex-col gap-1.5">
+        <label for="vive_pueblo" class="text-sm font-medium">¿Vive en la comunidad?</label>
+        <p-select
+          inputId="vive_pueblo"
+          formControlName="vive_pueblo"
+          [options]="opcionesVivePueblo"
+          optionLabel="label"
+          optionValue="value"
+          placeholder="Seleccione"
+          styleClass="w-full"
+          appendTo="body"
+        />
+        @if (mensaje('vive_pueblo', 'Este campo'); as e) {
+          <small class="text-red-600">{{ e }}</small>
+        }
+      </div>
+    </div>
+
+    <div class="flex flex-col gap-1.5">
+      <label for="representante" class="text-sm font-medium">Representante</label>
+      <input
+        pInputText
+        id="representante"
+        formControlName="representante"
+        placeholder="Nombre completo"
+        maxlength="255"
+        class="w-full"
+      />
+      @if (mensaje('representante', 'El representante'); as e) {
+        <small class="text-red-600">{{ e }}</small>
+      }
+    </div>
+
+    <div class="flex flex-col gap-1.5">
+      <label for="id_status" class="text-sm font-medium">Estatus del ciudadano</label>
+      <p-select
+        inputId="id_status"
+        formControlName="id_status"
+        [options]="catalogoEstatus()"
+        optionLabel="nombre"
+        optionValue="id"
+        placeholder="Seleccione el estatus"
+        styleClass="w-full"
+        appendTo="body"
+      />
+      @if (descripcionEstatus(); as descripcion) {
+        <!-- Explica qué significa el estatus elegido sin salir del formulario. -->
+        <!-- Igual que el textarea deshabilitado del sistema actual: explica qué
+             significa el estatus elegido sin salir del formulario. -->
+        <small class="text-surface-500">{{ descripcion }}</small>
+      }
+      @if (mensaje('id_status', 'El estatus'); as e) {
+        <small class="text-red-600">{{ e }}</small>
+      }
+    </div>
+
+    <fieldset class="flex flex-col gap-3">
+      <legend class="mb-1 text-sm font-semibold text-surface-600">
+        Datos de contacto <span class="font-normal">(opcionales)</span>
+      </legend>
+      <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <div class="flex flex-col gap-1.5">
+          <label for="curp" class="text-sm font-medium">CURP</label>
+          <input
+            pInputText
+            id="curp"
+            formControlName="curp"
+            maxlength="18"
+            placeholder="18 caracteres"
+            class="w-full uppercase"
+          />
+          @if (mensaje('curp', 'La CURP', 'f'); as e) {
+            <small class="text-red-600">{{ e }}</small>
+          }
+        </div>
+        <div class="flex flex-col gap-1.5">
+          <label for="telefono" class="text-sm font-medium">Teléfono</label>
+          <input
+            pInputText
+            id="telefono"
+            formControlName="telefono"
+            type="tel"
+            maxlength="20"
+            class="w-full"
+          />
+          @if (mensaje('telefono', 'El teléfono'); as e) {
+            <small class="text-red-600">{{ e }}</small>
+          }
+        </div>
+      </div>
+      <div class="flex flex-col gap-1.5">
+        <label for="domicilio" class="text-sm font-medium">Domicilio</label>
+        <input
+          pInputText
+          id="domicilio"
+          formControlName="domicilio"
+          maxlength="255"
+          class="w-full"
+        />
+        @if (mensaje('domicilio', 'El domicilio'); as e) {
+          <small class="text-red-600">{{ e }}</small>
+        }
+      </div>
+    </fieldset>
+
+    <div class="mt-2 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+      <p-button
+        type="button"
+        label="Salir"
+        severity="secondary"
+        [outlined]="true"
+        (onClick)="dialogoAbierto.set(false)"
+      />
+      <p-button
+        type="submit"
+        [label]="editando() ? 'Actualizar' : 'Guardar'"
+        icon="pi pi-check"
+        [disabled]="sinConexion()"
+        [loading]="guardando()"
+      />
+    </div>
+  </form>
+</p-dialog>
+
+<!--
+  Constancias (§2.1).
+
+  Que puede emitirse para este ciudadano lo dice el servidor al abrir el dialogo
+  (`GET /ciudadanos/{id}/constancias`): la pantalla muestra el motivo cuando algo
+  falta —sin domicilio no hay radicacion— en vez de dejar pulsar y devolver un
+  409. Las reglas siguen viviendo en un solo sitio.
+
+  Los colores usan los tokens de superficie del tema y no negros ni tintes
+  translucidos: en el tema oscuro, un `surface-900` sobre el dialogo se veia como
+  un bloque negro, y el texto gris encima no se leia.
+-->
+<p-dialog
+  [visible]="constanciasAbiertas()"
+  (visibleChange)="$event ? null : cerrarConstancias()"
+  [modal]="true"
+  [draggable]="false"
+  [dismissableMask]="true"
+  [style]="{ width: '40rem' }"
+  [breakpoints]="{ '640px': '95vw' }"
+>
+  <ng-template #header>
+    <div class="flex items-center gap-3">
+      <span
+        class="flex h-10 w-10 items-center justify-center rounded-full bg-primary-100 text-primary-800 dark:bg-primary-800 dark:text-primary-50"
+      >
+        <i class="pi pi-verified text-lg"></i>
+      </span>
+      <span>
+        <span
+          class="block text-lg font-semibold leading-tight text-surface-900 dark:text-surface-0"
+        >
+          Emitir constancia
+        </span>
+        <span class="block text-sm text-surface-600 dark:text-surface-300">
+          {{ nombreParaConstancia() }}
+        </span>
+      </span>
+    </div>
+  </ng-template>
+
+  <p class="mb-4 text-sm text-surface-600 dark:text-surface-300">
+    El documento se descarga en Word, listo para revisarlo, imprimirlo y firmarlo.
+  </p>
+
+  @if (cargandoConstancias()) {
+    <div class="flex flex-col gap-2" aria-busy="true">
+      @for (hueco of [1, 2, 3]; track hueco) {
+        <div class="h-18 animate-pulse rounded-border bg-surface-100 dark:bg-surface-700"></div>
+      }
+    </div>
+  } @else if (constanciaElegida(); as elegida) {
+    <!-- Paso 2: los datos que no estan en el padron y captura el delegado. -->
+    <div class="flex flex-col gap-4">
+      <div class="flex items-center gap-2">
+        <p-button
+          icon="pi pi-arrow-left"
+          severity="secondary"
+          [text]="true"
+          [rounded]="true"
+          ariaLabel="Volver al listado"
+          (onClick)="volverAlCatalogo()"
+        />
+        <span class="font-medium text-surface-900 dark:text-surface-0">{{ elegida.titulo }}</span>
+      </div>
+
+      <p class="text-sm text-surface-600 dark:text-surface-300">
+        Estos datos no están en el padrón, así que se capturan al emitir y se imprimen en el
+        documento.
+      </p>
+
+      @for (campo of elegida.campos; track campo.clave) {
+        <div class="flex flex-col gap-1.5">
+          <label [for]="'campo-' + campo.clave" class="text-sm font-medium">
+            {{ campo.etiqueta }}
+            @if (!campo.requerido) {
+              <span class="text-surface-500 dark:text-surface-400">(opcional)</span>
+            }
+          </label>
+          <input
+            pInputText
+            [id]="'campo-' + campo.clave"
+            [type]="campo.tipo === 'numero' ? 'number' : campo.tipo === 'fecha' ? 'date' : 'text'"
+            [value]="datosCapturados()[campo.clave] ?? ''"
+            (input)="capturar(campo.clave, $any($event.target).value)"
+          />
+          @if (erroresDeCampos()[campo.clave]; as error) {
+            <small class="text-red-700 dark:text-red-300">{{ error }}</small>
+          }
+        </div>
+      }
+
+      @if (elegida.con_fotografia) {
+        <p-message severity="info" styleClass="w-full">
+          El documento deja un recuadro para pegar la fotografía y sellarla.
+        </p-message>
+      }
+
+      <div class="flex justify-end">
+        <p-button
+          [label]="constanciaEnCurso() ? 'Generando…' : 'Emitir constancia'"
+          icon="pi pi-download"
+          [disabled]="constanciaEnCurso() !== null"
+          (onClick)="emitirConstancia(elegida)"
+        />
+      </div>
+    </div>
+  } @else {
+    <div class="flex flex-col gap-2">
+      @for (constancia of constancias(); track constancia.clave) {
+        <button
+          type="button"
+          class="group flex w-full items-center gap-3 rounded-border border p-3 text-left transition-colors"
+          [class]="
+            constancia.disponible
+              ? 'border-surface-200 bg-surface-50 hover:border-primary hover:bg-primary-50 dark:border-surface-600 dark:bg-surface-800 dark:hover:border-primary dark:hover:bg-surface-700'
+              : 'cursor-not-allowed border-dashed border-surface-300 bg-surface-100 dark:border-surface-600 dark:bg-surface-800/60'
+          "
+          [disabled]="!constancia.disponible || constanciaEnCurso() !== null"
+          [attr.aria-disabled]="!constancia.disponible"
+          (click)="elegirConstancia(constancia)"
+        >
+          <span
+            class="flex h-10 w-10 shrink-0 items-center justify-center rounded-border"
+            [class]="
+              constancia.disponible
+                ? 'bg-primary-100 text-primary-800 dark:bg-primary-800 dark:text-primary-50'
+                : 'bg-surface-200 text-surface-600 dark:bg-surface-700 dark:text-surface-300'
+            "
+          >
+            <i
+              [class]="
+                constanciaEnCurso() === constancia.clave
+                  ? 'pi pi-spin pi-spinner'
+                  : !constancia.disponible
+                    ? 'pi pi-lock'
+                    : 'pi pi-file-word'
+              "
+            ></i>
+          </span>
+
+          <span class="min-w-0 flex-1">
+            <span
+              class="block font-medium"
+              [class]="
+                constancia.disponible
+                  ? 'text-surface-900 dark:text-surface-0'
+                  : 'text-surface-600 dark:text-surface-300'
+              "
+            >
+              {{ constancia.titulo }}
+            </span>
+            @if (constancia.motivo) {
+              <span class="mt-0.5 block text-sm text-amber-800 dark:text-amber-200">
+                <i class="pi pi-exclamation-triangle text-xs"></i>
+                {{ constancia.motivo }}
+              </span>
+            } @else if (constancia.campos.length > 0) {
+              <span class="mt-0.5 block text-sm text-surface-600 dark:text-surface-300">
+                Pide {{ constancia.campos.length }}
+                {{ constancia.campos.length === 1 ? 'dato' : 'datos' }} al emitirla.
+              </span>
+            } @else {
+              <span class="mt-0.5 block text-sm text-surface-600 dark:text-surface-300">
+                Se descarga lista para imprimir y firmar.
+              </span>
+            }
+          </span>
+
+          @if (constancia.disponible) {
+            <i
+              class="pi pi-arrow-right text-surface-400 transition-colors group-hover:text-primary dark:text-surface-300"
+            ></i>
+          }
+        </button>
+      }
+
+      @if (constancias().length === 0) {
+        <p class="py-6 text-center text-surface-600 dark:text-surface-300">
+          No se pudo consultar el catálogo.
+        </p>
+      }
+    </div>
+
+    @if (constancias().length > 0 && emitibles() === 0) {
+      <p-message severity="warn" styleClass="mt-4 w-full">
+        Ninguna constancia puede emitirse todavía. Complete los datos que se indican en la ficha del
+        ciudadano.
+      </p-message>
+    }
+  }
+
+  <ng-template #footer>
+    <p-button label="Cerrar" severity="secondary" [text]="true" (onClick)="cerrarConstancias()" />
+  </ng-template>
+</p-dialog>

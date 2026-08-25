@@ -1,0 +1,102 @@
+<app-tabla
+  titulo="Estatus"
+  descripcion="Catálogo de estatus del padrón. Se asigna a cada ciudadano."
+  nombreArchivo="estatus"
+  textoNuevo="Nuevo Estatus"
+  marcadorBusqueda="Buscar estatus…"
+  [columnas]="columnas"
+  [filas]="filas()"
+  [cargando]="cargando()"
+  [porPagina]="10"
+  (nuevo)="abrirAlta()"
+  (editar)="abrirEdicion($event)"
+  (eliminar)="confirmarBorrado($event)"
+/>
+
+<p-dialog
+  [visible]="dialogoAbierto()"
+  (visibleChange)="dialogoAbierto.set($event)"
+  [header]="editando() ? 'Editar Estatus' : 'Crear nuevo Estatus'"
+  [modal]="true"
+  [draggable]="false"
+  (onShow)="poblarFormulario()"
+  [style]="{ width: '32rem' }"
+  [breakpoints]="{ '960px': '75vw', '640px': '95vw' }"
+>
+  <form [formGroup]="formulario" (ngSubmit)="guardar()" novalidate class="flex flex-col gap-4 pt-2">
+    @if (erroresGenerales().length > 0) {
+      <p-message severity="error" styleClass="w-full">
+        <ul class="list-inside list-disc text-sm">
+          @for (error of erroresGenerales(); track error) {
+            <li>{{ error }}</li>
+          }
+        </ul>
+      </p-message>
+    }
+
+    <div class="flex flex-col gap-1.5">
+      <label for="nombre" class="text-sm font-medium">Nombre</label>
+      <input
+        pInputText
+        id="nombre"
+        formControlName="nombre"
+        placeholder="Nombre del Estatus"
+        maxlength="255"
+        class="w-full"
+      />
+      @if (mensaje('nombre', 'El nombre'); as error) {
+        <small class="text-red-600">{{ error }}</small>
+      }
+    </div>
+
+    <div class="flex flex-col gap-1.5">
+      <label for="descripcion" class="text-sm font-medium">Descripción</label>
+      <textarea
+        pTextarea
+        id="descripcion"
+        formControlName="descripcion"
+        placeholder="Descripción del estatus"
+        rows="3"
+        maxlength="255"
+        class="w-full"
+      ></textarea>
+      @if (mensaje('descripcion', 'La descripción', 'f'); as error) {
+        <small class="text-red-600">{{ error }}</small>
+      }
+    </div>
+
+    <div class="flex flex-col gap-1.5">
+      <label for="fecha_emitida" class="text-sm font-medium">Fecha Emitida</label>
+      <p-datepicker
+        inputId="fecha_emitida"
+        formControlName="fecha_emitida"
+        dateFormat="dd/mm/yy"
+        [showIcon]="true"
+        [showButtonBar]="true"
+        appendTo="body"
+        styleClass="w-full"
+      />
+      @if (mensaje('fecha_emitida', 'La fecha emitida', 'f'); as error) {
+        <small class="text-red-600">{{ error }}</small>
+      }
+    </div>
+
+    <!-- Los botones se apilan en móvil para que ninguno quede a medio pulsar. -->
+    <div class="mt-2 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+      <p-button
+        type="button"
+        label="Salir"
+        severity="secondary"
+        [outlined]="true"
+        (onClick)="dialogoAbierto.set(false)"
+      />
+      <p-button
+        type="submit"
+        [label]="editando() ? 'Actualizar' : 'Guardar'"
+        icon="pi pi-check"
+        [disabled]="sinConexion()"
+        [loading]="guardando()"
+      />
+    </div>
+  </form>
+</p-dialog>

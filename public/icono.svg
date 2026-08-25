@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Delegación Dextho">
+  <!--
+    Icono de la aplicación instalada. Vectorial y sin dependencias: el .ico del
+    sistema Java está en el otro repositorio y no sirve para una PWA, que necesita
+    al menos 192 px.
+
+    El azul es el mismo #0d6efd del tema (core/config/tema.ts), el que la
+    delegación ya reconoce como suyo. La «D» va dibujada con paths y fill-rule
+    evenodd, no con una fuente: en el icono no hay tipografía que cargar.
+
+    La letra ocupa el 60 % central para que siga leyéndose cuando Android o
+    Windows recorten el icono en círculo (zona segura de un icono maskable).
+  -->
+  <rect width="512" height="512" rx="96" fill="#0d6efd" />
+  <path
+    fill="#ffffff"
+    fill-rule="evenodd"
+    d="M150 128h108c86 0 148 55 148 128s-62 128-148 128H150V128Zm66 60v136h42c50 0 82-27 82-68s-32-68-82-68h-42Z"
+  />
+</svg>

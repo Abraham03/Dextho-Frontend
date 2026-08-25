@@ -1,0 +1,46 @@
+<!-- Una columna en móvil; los dos pasos lado a lado a partir de sm. -->
+<div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+  <div class="flex flex-col gap-1.5">
+    <label [for]="idBase() + '-grupo'" class="text-sm font-medium">Grupo</label>
+    <p-select
+      [inputId]="idBase() + '-grupo'"
+      [options]="grupos"
+      [ngModel]="grupo()"
+      (ngModelChange)="alElegirGrupo($event)"
+      [ngModelOptions]="{ standalone: true }"
+      [disabled]="deshabilitado()"
+      optionLabel="label"
+      optionValue="value"
+      placeholder="Seleccione el grupo"
+      styleClass="w-full"
+      appendTo="body"
+    />
+  </div>
+
+  <div class="flex flex-col gap-1.5">
+    <label [for]="idBase() + '-ciudadano'" class="text-sm font-medium">Ciudadano</label>
+    <!--
+      `filter` para escribir el apellido: un grupo son ~45 nombres y buscarlos
+      con el dedo en una lista larga es peor que teclear tres letras.
+    -->
+    <p-select
+      [inputId]="idBase() + '-ciudadano'"
+      [options]="opciones()"
+      [ngModel]="valor()"
+      (ngModelChange)="alElegirCiudadano($event)"
+      [ngModelOptions]="{ standalone: true }"
+      [disabled]="deshabilitado() || grupo() === null"
+      [loading]="cargando()"
+      [filter]="true"
+      filterBy="label"
+      filterPlaceholder="Escriba el apellido…"
+      optionLabel="label"
+      optionValue="value"
+      [placeholder]="grupo() === null ? 'Elija primero el grupo' : 'Seleccione el ciudadano'"
+      emptyMessage="Sin ciudadanos activos en este grupo"
+      emptyFilterMessage="Ningún nombre coincide"
+      styleClass="w-full"
+      appendTo="body"
+    />
+  </div>
+</div>

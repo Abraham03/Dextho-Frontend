@@ -1,0 +1,163 @@
+<section class="flex flex-col gap-4 sm:gap-6">
+  <header class="flex flex-wrap items-end justify-between gap-2">
+    <div>
+      <h1 class="text-xl font-semibold sm:text-2xl">Inicio</h1>
+      <p class="text-sm text-surface-500">Resumen del padrón de la delegación.</p>
+    </div>
+    <p-button
+      icon="pi pi-refresh"
+      label="Actualizar"
+      severity="secondary"
+      [outlined]="true"
+      size="small"
+      [loading]="cargando()"
+      (onClick)="cargar()"
+    />
+  </header>
+
+  @if (fallo()) {
+    <div class="rounded-lg border border-red-200 bg-red-50 p-6 text-center">
+      <i class="pi pi-exclamation-triangle mb-2 text-2xl text-red-600"></i>
+      <p class="text-sm text-red-800">No se pudo cargar la información del inicio.</p>
+      <p-button label="Reintentar" size="small" styleClass="mt-3" (onClick)="cargar()" />
+    </div>
+  }
+
+  <!--
+    Indicadores. Apilados en móvil, dos columnas en tablet y tres en escritorio,
+    para que en ningún ancho quede una tarjeta suelta ni haya scroll lateral.
+  -->
+  <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 xl:grid-cols-3">
+    @if (cargando()) {
+      @for (hueco of [1, 2, 3, 4, 5, 6]; track hueco) {
+        <p-skeleton height="6.5rem" borderRadius="0.75rem" />
+      }
+    } @else {
+      @for (indicador of indicadores(); track indicador.titulo) {
+        <article class="flex items-center gap-4 rounded-xl bg-surface-0 p-4 shadow-sm sm:p-5">
+          <span
+            class="flex size-12 shrink-0 items-center justify-center rounded-full {{
+              indicador.color
+            }}"
+          >
+            <i class="pi {{ indicador.icono }} text-lg"></i>
+          </span>
+          <div class="min-w-0">
+            <p class="truncate text-xs text-surface-500 sm:text-sm" [title]="indicador.titulo">
+              {{ indicador.titulo }}
+            </p>
+            <p class="text-xl font-semibold tabular-nums sm:text-2xl">{{ indicador.valor }}</p>
+          </div>
+        </article>
+      }
+    }
+  </div>
+
+  <!--
+    Gráfica y desglose. En móvil y tablet van apilados; el panel lateral solo se
+    coloca al costado a partir de lg, donde hay ancho de sobra.
+  -->
+  <div class="grid grid-cols-1 gap-4 lg:grid-cols-4">
+    <div class="rounded-xl bg-surface-0 p-4 shadow-sm sm:p-5 lg:col-span-3">
+      <h2 class="mb-1 text-base font-semibold sm:text-lg">Distribución de Ciudadanos por Grupo</h2>
+      <p class="mb-4 text-xs text-surface-500 sm:text-sm">
+        Cantidad de personas de cada grupo que vive y no vive en la comunidad.
+      </p>
+
+      @if (cargando()) {
+        <p-skeleton height="16rem" borderRadius="0.5rem" />
+      } @else {
+        <!-- Altura escalada por breakpoint; la gráfica se adapta al contenedor. -->
+        <div class="h-64 sm:h-80 lg:h-96">
+          <p-chart
+            type="line"
+            [data]="datosGrafica()"
+            [options]="opcionesGrafica"
+            height="100%"
+            width="100%"
+          />
+        </div>
+      }
+    </div>
+
+    <aside class="rounded-xl bg-surface-0 p-4 shadow-sm sm:p-5">
+      <h2 class="mb-1 text-base font-semibold sm:text-lg">Ciudadanos por Grupo</h2>
+      <p class="mb-3 text-xs text-surface-500">Toque un grupo para ver el desglose.</p>
+
+      @if (cargando()) {
+        <div class="flex flex-col gap-2">
+          @for (hueco of [1, 2, 3, 4, 5]; track hueco) {
+            <p-skeleton height="2.75rem" borderRadius="0.5rem" />
+          }
+        </div>
+      } @else {
+        <ul class="flex max-h-96 flex-col gap-1 overflow-y-auto">
+          @for (grupo of resumen()?.por_grupo ?? []; track grupo.grupo) {
+            <li>
+              <!--
+                El sistema actual abre este desglose con hover, que en un móvil o
+                una tablet no existe. Aquí va por clic/toque, que funciona en los
+                tres tipos de dispositivo.
+              -->
+              <button
+                type="button"
+                class="flex w-full min-h-11 items-center justify-between gap-2 rounded-lg px-3 py-2 text-left text-sm hover:bg-surface-100"
+                (click)="seleccionarGrupo(grupo); desglose.toggle($event)"
+              >
+                <span class="font-medium">Grupo {{ grupo.grupo }}</span>
+                <span
+                  class="rounded-full px-2.5 py-0.5 text-xs font-semibold tabular-nums"
+                  [class]="
+                    grupo.activos > 0
+                      ? 'bg-green-100 text-green-800'
+                      : 'bg-surface-200 text-surface-700'
+                  "
+                >
+                  {{ grupo.activos }} activos
+                </span>
+              </button>
+            </li>
+          } @empty {
+            <li class="px-3 py-4 text-sm text-surface-500">Sin datos</li>
+          }
+        </ul>
+      }
+
+      <p-popover #desglose>
+        @if (grupoSeleccionado(); as grupo) {
+          <div class="w-52">
+            <p class="mb-2 border-b border-surface-200 pb-2 text-sm font-semibold">
+              Desglose Grupo {{ grupo.grupo }}
+            </p>
+            <dl class="flex flex-col gap-1 text-sm">
+              <div class="flex justify-between gap-4">
+                <dt class="text-green-700">Activos</dt>
+                <dd class="font-medium tabular-nums">{{ grupo.activos }}</dd>
+              </div>
+              <div class="flex justify-between gap-4">
+                <dt class="text-surface-600">Inactivos</dt>
+                <dd class="font-medium tabular-nums">{{ grupo.inactivos }}</dd>
+              </div>
+              <div class="flex justify-between gap-4">
+                <dt class="text-amber-700">Jubilados</dt>
+                <dd class="font-medium tabular-nums">{{ grupo.jubilados }}</dd>
+              </div>
+              @if (grupo.otros > 0) {
+                <div class="flex justify-between gap-4">
+                  <dt class="text-surface-600">Otros</dt>
+                  <dd class="font-medium tabular-nums">{{ grupo.otros }}</dd>
+                </div>
+              }
+              <div
+                class="mt-1 flex justify-between gap-4 border-t border-surface-200 pt-2 font-semibold"
+              >
+                <dt>Total</dt>
+                <dd class="tabular-nums">{{ grupo.total }}</dd>
+              </div>
+            </dl>
+          </div>
+        }
+      </p-popover>
+    </aside>
+  </div>
+</section>

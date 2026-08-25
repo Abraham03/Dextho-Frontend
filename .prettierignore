@@ -1,0 +1,10 @@
+# Generado: no es codigo fuente y formatearlo no aporta nada.
+dist/
+.angular/
+node_modules/
+coverage/
+package-lock.json
+
+# Documentacion de trabajo. Prettier reflowa las tablas de markdown y las deja
+# peor de lo que estaban; el formato de estos archivos se cuida a mano.
+*.md

@@ -1,0 +1,187 @@
+<!--
+  Sin buscador: la API de tareas no acepta `?q=`. Dejar la caja puesta en modo
+  servidor solo conseguiría que teclear no hiciera nada, que es peor que no
+  tenerla. Para encontrar una tarea están los dos filtros y el orden por nombre.
+-->
+<app-tabla
+  #tabla
+  titulo="Tareas"
+  descripcion="Pendientes de la delegación. El listado y los filtros los resuelve el servidor."
+  nombreArchivo="tareas"
+  textoNuevo="Nueva Tarea"
+  [conBusqueda]="false"
+  [columnas]="columnas"
+  [filas]="filas()"
+  [cargando]="cargando()"
+  [servidor]="true"
+  [total]="total()"
+  [porPagina]="25"
+  [proveedorExportacion]="exportarTodo"
+  [iconoEliminar]="viendoArchivadas() ? 'pi pi-replay' : 'pi pi-inbox'"
+  [tooltipEliminar]="viendoArchivadas() ? 'Restaurar' : 'Archivar'"
+  [severidadEliminar]="viendoArchivadas() ? 'success' : 'danger'"
+  (cambioEstado)="cargar($event)"
+  (nuevo)="abrirAlta()"
+  (editar)="abrirEdicion($event)"
+  (eliminar)="alternarArchivado($event)"
+>
+  <div filtros class="flex w-full flex-wrap gap-2 sm:w-auto">
+    <p-select
+      [options]="opcionesSituacion"
+      [ngModel]="filtroSituacion()"
+      (ngModelChange)="filtroSituacion.set($event); aplicarFiltros()"
+      [ngModelOptions]="{ standalone: true }"
+      optionLabel="label"
+      optionValue="value"
+      placeholder="Todas las situaciones"
+      [showClear]="true"
+      styleClass="min-w-40 flex-1 sm:flex-none"
+      ariaLabel="Filtrar por situación"
+    />
+    <p-select
+      [options]="opcionesPrioridad"
+      [ngModel]="filtroPrioridad()"
+      (ngModelChange)="filtroPrioridad.set($event); aplicarFiltros()"
+      [ngModelOptions]="{ standalone: true }"
+      optionLabel="label"
+      optionValue="value"
+      placeholder="Todas las prioridades"
+      [showClear]="true"
+      styleClass="min-w-44 flex-1 sm:flex-none"
+      ariaLabel="Filtrar por prioridad"
+    />
+    <p-select
+      [options]="opcionesActivo"
+      [ngModel]="filtroActivo()"
+      (ngModelChange)="filtroActivo.set($event); aplicarFiltros()"
+      [ngModelOptions]="{ standalone: true }"
+      optionLabel="label"
+      optionValue="value"
+      styleClass="min-w-36 flex-1 sm:flex-none"
+      ariaLabel="Filtrar por situación"
+    />
+  </div>
+</app-tabla>
+
+<p-dialog
+  [visible]="dialogoAbierto()"
+  (visibleChange)="dialogoAbierto.set($event)"
+  [header]="editando() ? 'Editar Tarea' : 'Crear Tarea'"
+  [modal]="true"
+  [draggable]="false"
+  (onShow)="poblarFormulario()"
+  [style]="{ width: '36rem' }"
+  [breakpoints]="{ '960px': '75vw', '640px': '95vw' }"
+>
+  <form [formGroup]="formulario" (ngSubmit)="guardar()" novalidate class="flex flex-col gap-4 pt-2">
+    @if (erroresGenerales().length > 0) {
+      <p-message severity="error" styleClass="w-full">
+        <ul class="list-inside list-disc text-sm">
+          @for (error of erroresGenerales(); track error) {
+            <li>{{ error }}</li>
+          }
+        </ul>
+      </p-message>
+    }
+
+    <div class="flex flex-col gap-1.5">
+      <label for="nombre" class="text-sm font-medium">Tarea</label>
+      <input
+        pInputText
+        id="nombre"
+        formControlName="nombre"
+        placeholder="Qué hay que hacer"
+        maxlength="255"
+        class="w-full"
+      />
+      @if (mensaje('nombre', 'El nombre de la tarea'); as e) {
+        <small class="text-red-600">{{ e }}</small>
+      }
+    </div>
+
+    <div class="flex flex-col gap-1.5">
+      <label for="descripcion" class="text-sm font-medium">Descripción</label>
+      <textarea
+        pTextarea
+        id="descripcion"
+        formControlName="descripcion"
+        placeholder="Detalles: a quién afecta, dónde, qué se acordó"
+        rows="3"
+        maxlength="255"
+        class="w-full"
+      ></textarea>
+      @if (mensaje('descripcion', 'La descripción', 'f'); as e) {
+        <small class="text-red-600">{{ e }}</small>
+      }
+    </div>
+
+    <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+      <div class="flex flex-col gap-1.5">
+        <label for="situacion" class="text-sm font-medium">Situación</label>
+        <p-select
+          inputId="situacion"
+          formControlName="situacion"
+          [options]="opcionesSituacion"
+          optionLabel="label"
+          optionValue="value"
+          placeholder="Seleccione la situación"
+          styleClass="w-full"
+          appendTo="body"
+        />
+        @if (mensaje('situacion', 'La situación'); as e) {
+          <small class="text-red-600">{{ e }}</small>
+        }
+      </div>
+      <div class="flex flex-col gap-1.5">
+        <label for="prioridad" class="text-sm font-medium">Prioridad</label>
+        <p-select
+          inputId="prioridad"
+          formControlName="prioridad"
+          [options]="opcionesPrioridad"
+          optionLabel="label"
+          optionValue="value"
+          placeholder="Seleccione la prioridad"
+          styleClass="w-full"
+          appendTo="body"
+        />
+        @if (mensaje('prioridad', 'La prioridad', 'f'); as e) {
+          <small class="text-red-600">{{ e }}</small>
+        }
+      </div>
+    </div>
+
+    <div class="flex flex-col gap-1.5">
+      <label for="fecha_creado" class="text-sm font-medium">Fecha de creación</label>
+      <p-datepicker
+        inputId="fecha_creado"
+        formControlName="fecha_creado"
+        dateFormat="dd/mm/yy"
+        [showIcon]="true"
+        [showButtonBar]="true"
+        [maxDate]="hoy"
+        appendTo="body"
+        styleClass="w-full"
+      />
+      @if (mensaje('fecha_creado', 'La fecha de creación', 'f'); as e) {
+        <small class="text-red-600">{{ e }}</small>
+      }
+    </div>
+
+    <div class="mt-2 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+      <p-button
+        type="button"
+        label="Salir"
+        severity="secondary"
+        [outlined]="true"
+        (onClick)="dialogoAbierto.set(false)"
+      />
+      <p-button
+        type="submit"
+        [label]="editando() ? 'Actualizar' : 'Guardar'"
+        icon="pi pi-check"
+        [disabled]="sinConexion()"
+        [loading]="guardando()"
+      />
+    </div>
+  </form>
+</p-dialog>

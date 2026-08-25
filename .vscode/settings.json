@@ -1,0 +1,8 @@
+{
+  // El editor debe usar el MISMO TypeScript que el build (5.9.x, fijado en
+  // package.json), no el que VS Code trae dentro. Si no, aparecen errores en el
+  // editor que `ng build` no da —y al revés—, y se pierde tiempo persiguiendo
+  // avisos de una versión que este proyecto no usa.
+  "typescript.tsdk": "node_modules/typescript/lib",
+  "typescript.enablePromptUseWorkspaceTsdk": true
+}

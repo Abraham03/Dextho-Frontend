@@ -1,0 +1,50 @@
+/*
+ * Orden de capas CSS. Debe declararse ANTES de cualquier @import para que sea
+ * el primero en registrarse: en CSS gana la primera declaracion de @layer.
+ *
+ * `primeng` va despues de theme/base y antes de components/utilities, de modo
+ * que una utilidad de Tailwind pueda sobrescribir el tema sin recurrir a
+ * !important. El mismo orden se repite en providePrimeNG (core/config/tema.ts).
+ */
+@layer theme, base, primeng, components, utilities;
+
+@import 'tailwindcss';
+@import 'tailwindcss-primeui';
+@import 'primeicons/primeicons.css';
+
+/*
+ * Todos los assets van empaquetados en el bundle. Ninguna referencia a un CDN:
+ * el sistema anterior dependia de jsdelivr y por eso quedaba inutilizable sin
+ * internet (PLAN-MIGRACION.md §3.2).
+ */
+
+html {
+  /* Evita el salto horizontal al aparecer/desaparecer la barra de scroll. */
+  scrollbar-gutter: stable;
+}
+
+body {
+  margin: 0;
+  min-height: 100dvh;
+  /* Ninguna pantalla debe provocar scroll horizontal en el body: el contenido
+     ancho desborda dentro de su propio contenedor. */
+  overflow-x: hidden;
+  background: var(--p-content-background);
+  color: var(--p-text-color);
+  font-family: var(--p-font-family, ui-sans-serif, system-ui, sans-serif);
+}
+
+/*
+ * Objetivo tactil minimo de 44 px en los botones de solo icono. Los del sistema
+ * actual son iconos diminutos, inservibles con el dedo.
+ *
+ * Se aplica por DOS vias, porque ninguna basta sola: `pointer: coarse` no cubre
+ * una ventana estrecha en un portatil, y el ancho no cubre una tablet grande con
+ * pantalla tactil.
+ */
+@media (pointer: coarse), (max-width: 767px) {
+  .p-button-icon-only {
+    min-width: 2.75rem;
+    min-height: 2.75rem;
+  }
+}

@@ -1,0 +1,181 @@
+# CI/CD del frontend: calidad, pruebas, build y despliegue a Hostinger.
+#
+# Angular y Laravel comparten document root (api/public) a proposito: el SPA
+# pide la API en /api/v1 relativo, asi que no hay CORS que configurar y la
+# cookie httpOnly de refresco viaja de forma natural.
+#
+# Cada pipeline despliega SOLO lo suyo. Este excluye index.php, .htaccess y
+# robots.txt, que son de Laravel; el del backend protege en su .rsyncignore los
+# bundles, ngsw* y assets, que son de Angular. Si tocas las exclusiones de un
+# lado, revisa el otro: sin esa simetria un despliegue borra el trabajo del
+# otro y el sitio queda en blanco hasta el siguiente.
+#
+# Variables requeridas en GitLab (Settings > CI/CD > Variables), todas
+# "Protected" y "Masked" donde se pueda:
+#   SSH_PRIVATE_KEY  clave privada SSH en base64, en una sola linea
+#   SSH_HOST         host SSH de Hostinger
+#   SSH_USER         usuario SSH (u525153682)
+#   SSH_PORT         puerto SSH (65002 en hosting compartido)
+
+stages:
+  - calidad
+  - pruebas
+  # `test` en ingles y aqui en medio no es un descuido: las plantillas de
+  # seguridad de GitLab declaran sus jobs en ese stage y no se puede cambiar
+  # sin reescribirlas. Si falta, el pipeline ni siquiera arranca.
+  - test
+  - build
+  - deploy
+
+variables:
+  # Document root del subdominio, donde conviven el build de Angular y el
+  # index.php de Laravel.
+  DEPLOY_PATH: '/home/u525153682/domains/techsolutions.management/public_html/Delegacion_Dextho/api/public'
+  APP_URL: 'https://dextho.techsolutions.management'
+  # npm guarda aqui sus descargas para que la cache del runner las conserve.
+  npm_config_cache: '$CI_PROJECT_DIR/.npm'
+
+# Un pipeline por cambio, no dos: en una rama con MR abierto corre el del MR.
+workflow:
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH == "main"
+    - if: $CI_COMMIT_BRANCH && $CI_OPEN_MERGE_REQUESTS
+      when: never
+    - if: $CI_COMMIT_BRANCH
+
+include:
+  - template: Security/Secret-Detection.gitlab-ci.yml
+  - template: Security/SAST.gitlab-ci.yml
+
+# ---------------------------------------------------------------- plantillas
+
+# node:22 y no :latest: Angular 21 exige ^20.19 || ^22.12 || ^24, y una imagen
+# movil convierte cualquier build en irreproducible.
+.node:
+  image: node:22
+  cache:
+    key:
+      files:
+        - package-lock.json
+    paths:
+      - .npm/
+  before_script:
+    # `npm ci` y no `npm install`: instala exactamente el lock, sin resolver
+    # versiones ni escribirlo de vuelta.
+    - npm ci --prefer-offline --no-audit --fund=false
+
+# ---------------------------------------------------------------- calidad
+
+calidad:formato:
+  stage: calidad
+  extends: .node
+  script:
+    # --check no corrige: falla y dice que archivo quedo fuera de estilo. El
+    # arreglo se hace en local con `npx prettier --write .`.
+    - npx prettier --check .
+
+calidad:tipos:
+  stage: calidad
+  extends: .node
+  script:
+    # El build tambien comprueba tipos, pero tarda mucho mas. Esto da el fallo
+    # en segundos y no bloquea al resto del pipeline esperando un bundle.
+    - npx tsc --noEmit -p tsconfig.app.json
+
+# ---------------------------------------------------------------- pruebas
+
+pruebas:vitest:
+  stage: pruebas
+  extends: .node
+  # Tope propio: un runner de pruebas que se queda en modo watch agotaria el
+  # timeout del proyecto en silencio.
+  timeout: 20m
+  script:
+    # --watch=false es obligatorio aqui: sin el, el builder se queda esperando
+    # cambios y el job no termina nunca.
+    - npx ng test --watch=false
+
+# ---------------------------------------------------------------- build
+
+build:produccion:
+  stage: build
+  extends: .node
+  rules:
+    - if: $CI_COMMIT_BRANCH == "main"
+  script:
+    # La configuracion `production` sustituye environment.ts por
+    # environment.production.ts, aplica outputHashing y genera el service
+    # worker segun ngsw-config.json.
+    - npm run build -- --configuration production
+    # Si el builder cambia la ruta de salida, es mejor enterarse aqui que en el
+    # rsync, que subiria una carpeta vacia sin quejarse.
+    - test -f dist/delegacion-frontend/browser/index.html
+  artifacts:
+    expire_in: 1 hour
+    paths:
+      - dist/delegacion-frontend/browser/
+
+# ---------------------------------------------------------------- deploy
+
+deploy:produccion:
+  stage: deploy
+  image: alpine:3.20
+  needs:
+    - calidad:formato
+    - calidad:tipos
+    - pruebas:vitest
+    - build:produccion
+  environment:
+    name: production
+    url: https://dextho.techsolutions.management
+  rules:
+    - if: $CI_COMMIT_BRANCH == "main"
+  before_script:
+    - apk add --no-cache openssh-client rsync curl
+    - mkdir -p ~/.ssh && chmod 700 ~/.ssh
+    # La clave esta guardada en base64 (una sola linea), se decodifica aqui.
+    - echo "$SSH_PRIVATE_KEY" | base64 -d > ~/.ssh/id_deploy
+    - chmod 600 ~/.ssh/id_deploy
+    - ssh-keyscan -p "$SSH_PORT" -H "$SSH_HOST" >> ~/.ssh/known_hosts 2>/dev/null
+    - |
+      cat >> ~/.ssh/config <<CFG
+      Host deploy
+        HostName $SSH_HOST
+        User $SSH_USER
+        Port $SSH_PORT
+        IdentityFile ~/.ssh/id_deploy
+        IdentitiesOnly yes
+      CFG
+    - chmod 600 ~/.ssh/config
+  script:
+    # -rlvz en vez de -a: -a incluye permisos/owner/group, que en hosting
+    # compartido fallan porque no somos duenos del uid remoto.
+    #
+    # --delete es necesario: los bundles llevan hash en el nombre, asi que sin
+    # el la carpeta acumularia cada build anterior para siempre. Lo excluido
+    # queda PROTEGIDO en el destino y rsync no lo borra: es como sobreviven los
+    # archivos de Laravel, que este pipeline no trae.
+    - |
+      rsync -rlvz --delete \
+        --exclude 'index.php' \
+        --exclude '.htaccess' \
+        --exclude 'robots.txt' \
+        --exclude 'storage' \
+        --exclude 'hot' \
+        --exclude '.well-known/' \
+        dist/delegacion-frontend/browser/ "deploy:$DEPLOY_PATH/"
+    # El SPA debe responder en la raiz...
+    - curl -fsS -o /dev/null -w "healthcheck / -> %{http_code}\n" "$APP_URL/"
+    # ...y el service worker tiene que estar servido desde la raiz, o la PWA
+    # no se registra y el modo offline deja de funcionar sin dar ningun error.
+    - curl -fsS -o /dev/null -w "healthcheck /ngsw-worker.js -> %{http_code}\n" "$APP_URL/ngsw-worker.js"
+    # La API sigue en pie detras del mismo dominio: un 401 confirma que el
+    # .htaccess sigue mandando /api a Laravel y no al router de Angular.
+    - |
+      CODIGO=$(curl -s -o /dev/null -w "%{http_code}" "$APP_URL/api/v1/ciudadanos")
+      echo "healthcheck /api/v1 -> $CODIGO"
+      if [ "$CODIGO" != "401" ]; then
+        echo "Se esperaba 401. Un 200 o un 404 significan que /api ya no llega a Laravel."
+        exit 1
+      fi

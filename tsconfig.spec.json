@@ -1,0 +1,16 @@
+/* To learn more about Typescript configuration file: https://www.typescriptlang.org/docs/handbook/tsconfig-json.html. */
+/* To learn more about Angular compiler options: https://angular.dev/reference/configs/angular-compiler-options. */
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "outDir": "./out-tsc/spec",
+    /**
+     * `./src` y no `./src/app`, que es el directorio común de hoy: así una prueba
+     * nueva fuera de `app/` no rompe la compilación ni mueve la salida. El aviso
+     * de TypeScript 6 va justamente de no dejarlo a la inferencia.
+     */
+    "rootDir": "./src",
+    "types": ["vitest/globals"]
+  },
+  "include": ["src/**/*.d.ts", "src/**/*.spec.ts"]
+}

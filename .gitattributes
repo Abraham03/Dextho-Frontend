@@ -1,0 +1,7 @@
+# El repositorio guarda SIEMPRE en LF, aunque se trabaje desde Windows.
+#
+# Sin esto, Git convierte a CRLF al sacar los archivos y cada commit hecho desde
+# otra máquina —o el despliegue en Hostinger, que es Linux— aparece como si
+# hubiera cambiado el archivo entero. Además, Prettier y los scripts de `scripts/`
+# esperan LF.
+* text=auto eol=lf

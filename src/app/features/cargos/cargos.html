@@ -1,0 +1,134 @@
+<!--
+  Sin buscador: `GET /cargos` no acepta `?q=`. Su único filtro es el ciudadano, y
+  se elige con el mismo selector en cascada que multas.
+-->
+<app-tabla
+  #tabla
+  titulo="Cargos"
+  descripcion="Nombramientos del padrón. El listado lo resuelve el servidor."
+  nombreArchivo="cargos"
+  textoNuevo="Nuevo Cargo"
+  [conBusqueda]="false"
+  [columnas]="columnas"
+  [filas]="filas()"
+  [cargando]="cargando()"
+  [servidor]="true"
+  [total]="total()"
+  [porPagina]="25"
+  [proveedorExportacion]="exportarTodo"
+  tooltipEliminar="Eliminar"
+  (cambioEstado)="cargar($event)"
+  (nuevo)="abrirAlta()"
+  (editar)="abrirEdicion($event)"
+  (eliminar)="confirmarBorrado($event)"
+>
+  <div filtros class="w-full min-w-64 sm:w-96">
+    <app-selector-ciudadano
+      idBase="filtro"
+      [ngModel]="filtroCiudadano()"
+      (ngModelChange)="filtroCiudadano.set($event); aplicarFiltros()"
+      [ngModelOptions]="{ standalone: true }"
+    />
+  </div>
+</app-tabla>
+
+<p-dialog
+  [visible]="dialogoAbierto()"
+  (visibleChange)="dialogoAbierto.set($event)"
+  [header]="editando() ? 'Editar Cargo' : 'Registrar Cargo'"
+  [modal]="true"
+  [draggable]="false"
+  (onShow)="poblarFormulario()"
+  [style]="{ width: '40rem' }"
+  [breakpoints]="{ '960px': '80vw', '640px': '95vw' }"
+>
+  <form [formGroup]="formulario" (ngSubmit)="guardar()" novalidate class="flex flex-col gap-4 pt-2">
+    @if (erroresGenerales().length > 0) {
+      <p-message severity="error" styleClass="w-full">
+        <ul class="list-inside list-disc text-sm">
+          @for (error of erroresGenerales(); track error) {
+            <li>{{ error }}</li>
+          }
+        </ul>
+      </p-message>
+    }
+
+    <fieldset>
+      <legend class="mb-2 text-sm font-semibold text-surface-600">¿Quién ocupa el cargo?</legend>
+      <app-selector-ciudadano idBase="cargo" formControlName="ciudadanos_id" />
+      @if (mensaje('ciudadanos_id', 'El ciudadano'); as e) {
+        <small class="text-red-600">{{ e }}</small>
+      }
+    </fieldset>
+
+    <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
+      <div class="flex flex-col gap-1.5 sm:col-span-2">
+        <label for="nombre" class="text-sm font-medium">Cargo</label>
+        <input
+          pInputText
+          id="nombre"
+          formControlName="nombre"
+          placeholder="Delegado, tesorero, comité…"
+          maxlength="255"
+          class="w-full"
+        />
+        @if (mensaje('nombre', 'El nombre del cargo'); as e) {
+          <small class="text-red-600">{{ e }}</small>
+        }
+      </div>
+
+      <div class="flex flex-col gap-1.5">
+        <label for="fecha" class="text-sm font-medium">Fecha</label>
+        <!--
+          Sin tope superior: un nombramiento puede tener fecha de inicio futura y
+          el servidor tampoco lo prohíbe.
+        -->
+        <p-datepicker
+          inputId="fecha"
+          formControlName="fecha"
+          dateFormat="dd/mm/yy"
+          [showIcon]="true"
+          [showButtonBar]="true"
+          appendTo="body"
+          styleClass="w-full"
+        />
+        @if (mensaje('fecha', 'La fecha', 'f'); as e) {
+          <small class="text-red-600">{{ e }}</small>
+        }
+      </div>
+    </div>
+
+    <div class="flex flex-col gap-1.5">
+      <label for="descripcion" class="text-sm font-medium">Descripción</label>
+      <textarea
+        pTextarea
+        id="descripcion"
+        formControlName="descripcion"
+        placeholder="Qué implica el cargo, periodo, acuerdos"
+        rows="3"
+        maxlength="255"
+        class="w-full"
+      ></textarea>
+      @if (mensaje('descripcion', 'La descripción', 'f'); as e) {
+        <small class="text-red-600">{{ e }}</small>
+      }
+    </div>
+
+    <div class="mt-2 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+      <p-button
+        type="button"
+        label="Salir"
+        severity="secondary"
+        [outlined]="true"
+        (onClick)="dialogoAbierto.set(false)"
+      />
+      <p-button
+        type="submit"
+        [label]="editando() ? 'Actualizar' : 'Guardar'"
+        icon="pi pi-check"
+        [disabled]="sinConexion()"
+        [loading]="guardando()"
+      />
+    </div>
+  </form>
+</p-dialog>

@@ -1,0 +1,493 @@
+<div class="mx-auto flex max-w-5xl flex-col gap-6 p-4">
+  <header class="flex flex-wrap items-start justify-between gap-4">
+    <div>
+      <h1 class="text-2xl font-semibold text-surface-900 dark:text-surface-0">
+        Ajustes de la delegación
+      </h1>
+      <p class="mt-1 text-sm text-surface-600 dark:text-surface-300">
+        La sede, quién firma y qué constancias se emiten. Los cambios se aplican a la siguiente
+        constancia que se emita; las ya entregadas no cambian.
+      </p>
+      @if (actualizado()) {
+        <p class="mt-1 text-xs text-surface-500 dark:text-surface-400">
+          Última modificación: {{ actualizado() }}
+        </p>
+      }
+    </div>
+  </header>
+
+  <!--
+    Dos pestañas y no una pantalla larga: la sede se toca una vez al año y el
+    catálogo de constancias, cada vez que el municipio pide una nueva.
+  -->
+  <div class="flex gap-1 border-b border-surface-200 dark:border-surface-700">
+    <button
+      type="button"
+      class="border-b-2 px-4 py-2 text-sm font-medium transition-colors"
+      [class]="
+        pestana() === 'sede'
+          ? 'border-primary text-primary'
+          : 'border-transparent text-surface-600 hover:text-surface-900 dark:text-surface-300 dark:hover:text-surface-0'
+      "
+      (click)="pestana.set('sede')"
+    >
+      <i class="pi pi-building mr-2"></i>Sede y firmantes
+    </button>
+    <button
+      type="button"
+      class="border-b-2 px-4 py-2 text-sm font-medium transition-colors"
+      [class]="
+        pestana() === 'constancias'
+          ? 'border-primary text-primary'
+          : 'border-transparent text-surface-600 hover:text-surface-900 dark:text-surface-300 dark:hover:text-surface-0'
+      "
+      (click)="abrirCatalogo()"
+    >
+      <i class="pi pi-file-edit mr-2"></i>Constancias
+      @if (plantillas().length > 0) {
+        <span
+          class="ml-2 rounded-full bg-surface-200 px-2 py-0.5 text-xs text-surface-700 dark:bg-surface-700 dark:text-surface-100"
+        >
+          {{ plantillas().length }}
+        </span>
+      }
+    </button>
+  </div>
+
+  @if (pestana() === 'constancias') {
+    <!-- Catálogo: qué constancias emite la delegación. Son datos, no código. -->
+    <section class="flex flex-col gap-4">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <p class="text-sm text-surface-600 dark:text-surface-300">
+          Cada constancia lleva su propio texto. Los datos que no están en el padrón —un oficio, un
+          predio— se definen como campos y se capturan al emitirla.
+        </p>
+        <p-button
+          label="Nueva constancia"
+          icon="pi pi-plus"
+          [disabled]="sinConexion()"
+          (onClick)="nuevaPlantilla()"
+        />
+      </div>
+
+      @if (cargandoPlantillas()) {
+        <p class="text-surface-600 dark:text-surface-300">Cargando…</p>
+      } @else {
+        <div class="flex flex-col gap-2">
+          @for (plantilla of plantillas(); track plantilla.clave) {
+            <div
+              class="flex flex-wrap items-start gap-3 rounded-border border border-surface-200 bg-surface-0 p-3 dark:border-surface-700 dark:bg-surface-900"
+            >
+              <div class="min-w-0 flex-1">
+                <div class="flex flex-wrap items-center gap-2">
+                  <span class="font-medium text-surface-900 dark:text-surface-0">
+                    {{ plantilla.titulo }}
+                  </span>
+                  @if (!plantilla.activo) {
+                    <span
+                      class="rounded-full bg-surface-200 px-2 py-0.5 text-xs text-surface-700 dark:bg-surface-700 dark:text-surface-100"
+                    >
+                      Desactivada
+                    </span>
+                  }
+                  @if (plantilla.con_fotografia) {
+                    <span
+                      class="rounded-full bg-blue-100 px-2 py-0.5 text-xs text-blue-800 dark:bg-blue-900 dark:text-blue-100"
+                    >
+                      Con fotografía
+                    </span>
+                  }
+                </div>
+                <p class="mt-1 line-clamp-2 text-sm text-surface-600 dark:text-surface-300">
+                  {{ plantilla.cuerpo }}
+                </p>
+                <p class="mt-1 text-xs text-surface-500 dark:text-surface-400">
+                  <code>{{ plantilla.clave }}</code>
+                  @if (plantilla.campos.length > 0) {
+                    · {{ plantilla.campos.length }} dato(s) al emitir
+                  }
+                </p>
+              </div>
+
+              <div class="table-actions flex gap-1">
+                <p-button
+                  icon="pi pi-pencil"
+                  severity="secondary"
+                  [text]="true"
+                  [rounded]="true"
+                  pTooltip="Editar"
+                  ariaLabel="Editar"
+                  (onClick)="editarPlantilla(plantilla)"
+                />
+                <p-button
+                  icon="pi pi-trash"
+                  severity="danger"
+                  [text]="true"
+                  [rounded]="true"
+                  [disabled]="sinConexion()"
+                  pTooltip="Eliminar"
+                  ariaLabel="Eliminar"
+                  (onClick)="confirmarBorrado(plantilla)"
+                />
+              </div>
+            </div>
+          }
+        </div>
+      }
+    </section>
+  } @else if (cargando()) {
+    <p class="text-surface-500">Cargando…</p>
+  } @else {
+    <form [formGroup]="formulario" (ngSubmit)="guardar()" novalidate class="flex flex-col gap-8">
+      <!-- Sede ------------------------------------------------------------ -->
+      <section class="flex flex-col gap-4">
+        <h2 class="border-b border-surface-200 pb-2 text-lg font-medium dark:border-surface-700">
+          Sede
+        </h2>
+
+        <div class="grid gap-4 sm:grid-cols-2">
+          <div class="flex flex-col gap-1.5">
+            <label for="nombre_delegacion" class="text-sm font-medium">Nombre de la delegación</label>
+            <input pInputText id="nombre_delegacion" formControlName="nombre_delegacion" />
+            @if (mensaje('nombre_delegacion', 'El nombre'); as e) {
+              <small class="text-red-700 dark:text-red-300">{{ e }}</small>
+            }
+          </div>
+
+          <div class="flex flex-col gap-1.5">
+            <label for="lugar_expedicion" class="text-sm font-medium">Lugar de expedición</label>
+            <input pInputText id="lugar_expedicion" formControlName="lugar_expedicion" />
+            <small class="text-surface-500">Como aparece en «Se expide en…».</small>
+            @if (mensaje('lugar_expedicion', 'El lugar'); as e) {
+              <small class="text-red-700 dark:text-red-300">{{ e }}</small>
+            }
+          </div>
+
+          <div class="flex flex-col gap-1.5">
+            <label for="municipio" class="text-sm font-medium">Municipio</label>
+            <input pInputText id="municipio" formControlName="municipio" />
+            @if (mensaje('municipio', 'El municipio'); as e) {
+              <small class="text-red-700 dark:text-red-300">{{ e }}</small>
+            }
+          </div>
+
+          <div class="flex flex-col gap-1.5">
+            <label for="estado" class="text-sm font-medium">Estado</label>
+            <input pInputText id="estado" formControlName="estado" />
+            @if (mensaje('estado', 'El estado'); as e) {
+              <small class="text-red-700 dark:text-red-300">{{ e }}</small>
+            }
+          </div>
+        </div>
+
+        <!-- Escudo -->
+        <div class="flex flex-wrap items-center gap-4 rounded-border border border-surface-200 p-4 dark:border-surface-700">
+          <div class="flex h-24 w-24 items-center justify-center rounded-border bg-surface-100 dark:bg-surface-800">
+            @if (escudo()) {
+              <img [src]="escudo()" alt="Escudo de la delegación" class="max-h-20 max-w-20" />
+            } @else {
+              <i class="pi pi-image text-2xl text-surface-400"></i>
+            }
+          </div>
+
+          <div class="flex flex-1 flex-col gap-2">
+            <span class="text-sm font-medium">Escudo</span>
+            <span class="text-sm text-surface-500">
+              Aparece arriba de la constancia. JPG, PNG o WEBP, máximo 2 MB. Sin escudo, el
+              documento sale solo con el nombre de la delegación.
+            </span>
+            <div class="flex flex-wrap gap-2">
+              <label
+                class="inline-flex cursor-pointer items-center gap-2 rounded-border bg-primary px-3 py-2 text-sm text-primary-contrast"
+              >
+                <i class="pi" [class]="subiendoEscudo() ? 'pi-spin pi-spinner' : 'pi-upload'"></i>
+                {{ tieneEscudo() ? 'Cambiar escudo' : 'Subir escudo' }}
+                <input
+                  type="file"
+                  class="hidden"
+                  accept="image/jpeg,image/png,image/webp"
+                  [disabled]="subiendoEscudo() || sinConexion()"
+                  (change)="elegirEscudo($event)"
+                />
+              </label>
+
+              @if (tieneEscudo()) {
+                <p-button
+                  label="Quitar"
+                  severity="secondary"
+                  [text]="true"
+                  [disabled]="sinConexion()"
+                  (onClick)="quitarEscudo()"
+                />
+              }
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Firmantes ------------------------------------------------------- -->
+      <section class="flex flex-col gap-4">
+        <h2 class="border-b border-surface-200 pb-2 text-lg font-medium dark:border-surface-700">
+          Quién firma
+        </h2>
+
+        <div class="grid gap-4 sm:grid-cols-2">
+          <div class="flex flex-col gap-1.5">
+            <label for="delegado_nombre" class="text-sm font-medium">Delegado</label>
+            <input pInputText id="delegado_nombre" formControlName="delegado_nombre" />
+            @if (mensaje('delegado_nombre', 'El nombre del delegado'); as e) {
+              <small class="text-red-700 dark:text-red-300">{{ e }}</small>
+            }
+          </div>
+
+          <div class="flex flex-col gap-1.5">
+            <label for="delegado_cargo" class="text-sm font-medium">Cargo</label>
+            <input pInputText id="delegado_cargo" formControlName="delegado_cargo" />
+            @if (mensaje('delegado_cargo', 'El cargo'); as e) {
+              <small class="text-red-700 dark:text-red-300">{{ e }}</small>
+            }
+          </div>
+
+          <div class="flex flex-col gap-1.5">
+            <label for="subdelegado_nombre" class="text-sm font-medium">
+              Subdelegado <span class="text-surface-500">(opcional)</span>
+            </label>
+            <input pInputText id="subdelegado_nombre" formControlName="subdelegado_nombre" />
+            <small class="text-surface-500">
+              Si se deja vacío, la constancia lleva una sola firma.
+            </small>
+          </div>
+
+          <div class="flex flex-col gap-1.5">
+            <label for="subdelegado_cargo" class="text-sm font-medium">Cargo del subdelegado</label>
+            <input pInputText id="subdelegado_cargo" formControlName="subdelegado_cargo" />
+          </div>
+        </div>
+      </section>
+
+      <!-- Cierre común a todas las constancias -------------------------- -->
+      <section class="flex flex-col gap-4">
+        <h2 class="border-b border-surface-200 pb-2 text-lg font-medium dark:border-surface-700">
+          Cierre de las constancias
+        </h2>
+
+        <p-message severity="info" styleClass="w-full">
+          <div class="text-sm">
+            <p class="mb-2">
+              Estos dos textos salen en <strong>todas</strong> las constancias. El cuerpo de cada
+              una se edita en la pestaña «Constancias».
+            </p>
+            <p class="mb-2">Marcadores disponibles:</p>
+            <ul class="grid gap-x-6 gap-y-1 sm:grid-cols-2">
+              @for (m of marcadores; track m.token) {
+                <li>
+                  <code class="rounded bg-surface-100 px-1 dark:bg-surface-800">{{ m.token }}</code>
+                  — {{ m.describe }}
+                </li>
+              }
+            </ul>
+          </div>
+        </p-message>
+
+        <div class="flex flex-col gap-1.5">
+          <label for="leyenda" class="text-sm font-medium">Leyenda final</label>
+          <textarea pTextarea id="leyenda" formControlName="leyenda" rows="2"></textarea>
+          <small class="text-surface-500 dark:text-surface-400">
+            El párrafo que cierra el documento, antes de las firmas.
+          </small>
+          @if (mensaje('leyenda', 'La leyenda'); as e) {
+            <small class="text-red-700 dark:text-red-300">{{ e }}</small>
+          }
+        </div>
+
+        <div class="flex flex-col gap-1.5">
+          <label for="pie_pagina" class="text-sm font-medium">
+            Pie de página <span class="text-surface-500 dark:text-surface-400">(opcional)</span>
+          </label>
+          <textarea pTextarea id="pie_pagina" formControlName="pie_pagina" rows="2"></textarea>
+          @if (mensaje('pie_pagina', 'El pie'); as e) {
+            <small class="text-red-700 dark:text-red-300">{{ e }}</small>
+          }
+        </div>
+      </section>
+
+      <div class="table-actions flex justify-end gap-2">
+        <p-button
+          type="submit"
+          [label]="guardando() ? 'Guardando…' : 'Guardar cambios'"
+          icon="pi pi-check"
+          [disabled]="guardando() || sinConexion()"
+        />
+      </div>
+
+      @if (sinConexion()) {
+        <p-message severity="warn" text="Sin conexión: los ajustes no se pueden guardar." />
+      }
+    </form>
+  }
+</div>
+
+<!--
+  Editor de una constancia. Los marcadores se validan en el servidor al guardar
+  —un `{{telefono}}` mal escrito saldria impreso tal cual—, y los campos que se
+  definen aqui son marcadores validos ademas de los de la lista.
+-->
+<p-dialog
+  [visible]="editorAbierto()"
+  (visibleChange)="editorAbierto.set($event)"
+  [modal]="true"
+  [draggable]="false"
+  [style]="{ width: '46rem' }"
+  [breakpoints]="{ '640px': '95vw' }"
+  [header]="plantillaEnEdicion() ? 'Editar constancia' : 'Nueva constancia'"
+>
+  <form
+    [formGroup]="formularioPlantilla"
+    (ngSubmit)="guardarPlantilla()"
+    novalidate
+    class="flex flex-col gap-4 pt-2"
+  >
+    <div class="grid gap-4 sm:grid-cols-2">
+      <div class="flex flex-col gap-1.5">
+        <label for="p-titulo" class="text-sm font-medium">Título</label>
+        <input pInputText id="p-titulo" formControlName="titulo" />
+        <small class="text-surface-500 dark:text-surface-400">
+          Es el encabezado que se imprime.
+        </small>
+      </div>
+
+      <div class="flex flex-col gap-1.5">
+        <label for="p-clave" class="text-sm font-medium">Clave</label>
+        <input pInputText id="p-clave" formControlName="clave" placeholder="buena-conducta" />
+        <small class="text-surface-500 dark:text-surface-400">
+          Va en la dirección. Minúsculas, números y guiones.
+        </small>
+      </div>
+    </div>
+
+    <div class="flex flex-col gap-1.5">
+      <label for="p-requisito" class="text-sm font-medium">Requisito</label>
+      <p-select
+        inputId="p-requisito"
+        formControlName="requisito"
+        [options]="requisitos()"
+        optionLabel="etiqueta"
+        optionValue="clave"
+        appendTo="body"
+      />
+      <small class="text-surface-500 dark:text-surface-400">
+        Qué debe cumplir el ciudadano. El sistema lo comprueba antes de emitir.
+      </small>
+    </div>
+
+    <div class="flex flex-col gap-1.5">
+      <label for="p-cuerpo" class="text-sm font-medium">Texto de la constancia</label>
+      <textarea pTextarea id="p-cuerpo" formControlName="cuerpo" rows="5"></textarea>
+      <small class="text-surface-500 dark:text-surface-400">
+        Use los marcadores de la pestaña anterior, y los campos que defina abajo.
+      </small>
+    </div>
+
+    <!-- Datos que no estan en el padron y captura el delegado al emitir. -->
+    <div class="flex flex-col gap-2 rounded-border border border-surface-200 p-3 dark:border-surface-700">
+      <div class="flex items-center justify-between">
+        <span class="text-sm font-medium">Datos que se capturan al emitir</span>
+        <p-button
+          label="Agregar"
+          icon="pi pi-plus"
+          size="small"
+          severity="secondary"
+          [text]="true"
+          (onClick)="agregarCampo()"
+        />
+      </div>
+
+      @if (camposPlantilla().length === 0) {
+        <p class="text-sm text-surface-500 dark:text-surface-400">
+          Ninguno: la constancia se arma solo con datos del padrón.
+        </p>
+      }
+
+      @for (campo of camposPlantilla(); track $index) {
+        <div class="flex flex-wrap items-end gap-2">
+          <div class="flex min-w-32 flex-1 flex-col gap-1">
+            <label class="text-xs text-surface-600 dark:text-surface-300">Etiqueta</label>
+            <input
+              pInputText
+              [ngModel]="campo.etiqueta"
+              [ngModelOptions]="{ standalone: true }"
+              (ngModelChange)="cambiarCampo($index, { etiqueta: $event })"
+            />
+          </div>
+          <div class="flex min-w-32 flex-1 flex-col gap-1">
+            <label class="text-xs text-surface-600 dark:text-surface-300">Marcador</label>
+            <input
+              pInputText
+              [ngModel]="campo.clave"
+              [ngModelOptions]="{ standalone: true }"
+              placeholder="ingreso_mensual"
+              (ngModelChange)="cambiarCampo($index, { clave: $event })"
+            />
+          </div>
+          <div class="flex w-32 flex-col gap-1">
+            <label class="text-xs text-surface-600 dark:text-surface-300">Tipo</label>
+            <p-select
+              [options]="tiposDeCampo"
+              [ngModel]="campo.tipo"
+              [ngModelOptions]="{ standalone: true }"
+              optionLabel="etiqueta"
+              optionValue="valor"
+              appendTo="body"
+              (ngModelChange)="cambiarCampo($index, { tipo: $event })"
+            />
+          </div>
+          <div class="flex items-center gap-2 pb-2">
+            <p-checkbox
+              [binary]="true"
+              [ngModel]="campo.requerido"
+              [ngModelOptions]="{ standalone: true }"
+              [inputId]="'req-' + $index"
+              (ngModelChange)="cambiarCampo($index, { requerido: $event })"
+            />
+            <label [for]="'req-' + $index" class="text-sm">Obligatorio</label>
+          </div>
+          <p-button
+            icon="pi pi-times"
+            severity="danger"
+            [text]="true"
+            [rounded]="true"
+            ariaLabel="Quitar campo"
+            (onClick)="quitarCampo($index)"
+          />
+        </div>
+      }
+    </div>
+
+    <div class="flex flex-wrap items-center gap-6">
+      <div class="flex items-center gap-2">
+        <p-checkbox formControlName="con_fotografia" [binary]="true" inputId="p-foto" />
+        <label for="p-foto" class="text-sm">Deja recuadro para la fotografía</label>
+      </div>
+      <div class="flex items-center gap-2">
+        <p-checkbox formControlName="activo" [binary]="true" inputId="p-activo" />
+        <label for="p-activo" class="text-sm">Disponible para emitir</label>
+      </div>
+    </div>
+
+    <div class="flex justify-end gap-2 pt-2">
+      <p-button
+        label="Cancelar"
+        severity="secondary"
+        [text]="true"
+        type="button"
+        (onClick)="editorAbierto.set(false)"
+      />
+      <p-button
+        type="submit"
+        [label]="guardandoPlantilla() ? 'Guardando…' : 'Guardar constancia'"
+        icon="pi pi-check"
+        [disabled]="guardandoPlantilla() || sinConexion()"
+      />
+    </div>
+  </form>
+</p-dialog>

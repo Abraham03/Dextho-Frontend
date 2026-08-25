@@ -1,0 +1,60 @@
+<!--
+  Login. Tarjeta centrada que en movil ocupa el ancho disponible con margen y
+  nunca supera max-w-md en pantallas grandes.
+-->
+<div class="flex min-h-dvh items-center justify-center bg-primary-700 px-4 py-8">
+  <div class="w-full max-w-md rounded-2xl bg-surface-0 p-6 shadow-xl sm:p-8">
+    <header class="mb-6 text-center">
+      <h1 class="text-2xl font-semibold text-primary-700 sm:text-3xl">Inicio de Sesión</h1>
+      <p class="mt-1 text-sm text-surface-500">Delegación Dextho</p>
+    </header>
+
+    @if (errorGeneral(); as error) {
+      <p-message severity="error" [text]="error" styleClass="mb-4 w-full" />
+    }
+
+    <form [formGroup]="formulario" (ngSubmit)="enviar()" novalidate class="flex flex-col gap-4">
+      <div class="flex flex-col gap-1.5">
+        <label for="username" class="text-sm font-medium">Usuario</label>
+        <input
+          pInputText
+          id="username"
+          formControlName="username"
+          type="text"
+          autocomplete="username"
+          placeholder="Usuario"
+          class="w-full"
+          [attr.aria-invalid]="mensajeDe('username', 'El usuario') !== null"
+        />
+        @if (mensajeDe('username', 'El usuario'); as error) {
+          <small class="text-red-600">{{ error }}</small>
+        }
+      </div>
+
+      <div class="flex flex-col gap-1.5">
+        <label for="password" class="text-sm font-medium">Contraseña</label>
+        <p-password
+          inputId="password"
+          formControlName="password"
+          placeholder="Contraseña"
+          autocomplete="current-password"
+          [feedback]="false"
+          [toggleMask]="true"
+          styleClass="w-full"
+          inputStyleClass="w-full"
+        />
+        @if (mensajeDe('password', 'La contraseña'); as error) {
+          <small class="text-red-600">{{ error }}</small>
+        }
+      </div>
+
+      <p-button
+        type="submit"
+        label="Iniciar"
+        icon="pi pi-sign-in"
+        [loading]="enviando()"
+        styleClass="w-full mt-2"
+      />
+    </form>
+  </div>
+</div>

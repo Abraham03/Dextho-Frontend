@@ -1,0 +1,160 @@
+<div class="flex min-h-dvh flex-col bg-surface-50">
+  <!--
+    Navbar. Fijo arriba, con los ocho destinos en el mismo orden que el sistema
+    actual. Por debajo de lg colapsa a menu desplegable; el bloque de sesion
+    (usuario + cerrar sesion) se queda SIEMPRE visible en la barra, nunca
+    escondido dentro del menu: es la accion que hoy no existe y no puede costar
+    dos toques encontrarla.
+  -->
+  <header class="sticky top-0 z-40 bg-primary text-primary-contrast shadow-md">
+    <nav class="mx-auto flex max-w-screen-2xl items-center gap-2 px-3 py-2 sm:px-6 lg:px-8">
+      <a
+        routerLink="/dashboard"
+        (click)="cerrarMenu()"
+        class="mr-1 shrink-0 text-base font-semibold tracking-tight sm:text-lg"
+      >
+        <span class="hidden sm:inline">Delegación Dextho</span>
+        <span class="sm:hidden">Dextho</span>
+      </a>
+
+      <!-- Menu horizontal: solo en escritorio. -->
+      <ul class="hidden flex-1 items-center gap-1 lg:flex">
+        @for (item of menu(); track item.ruta) {
+          <li>
+            @if (item.pendiente) {
+              <span
+                class="cursor-not-allowed rounded-md px-3 py-2 text-sm opacity-50"
+                title="Pantalla aún no disponible"
+              >
+                {{ item.etiqueta }}
+              </span>
+            } @else {
+              <a
+                pRipple
+                [routerLink]="item.ruta"
+                routerLinkActive="bg-white/20 font-semibold"
+                class="block rounded-md px-3 py-2 text-sm transition-colors hover:bg-white/10"
+              >
+                {{ item.etiqueta }}
+              </a>
+            }
+          </li>
+        }
+      </ul>
+
+      <div class="flex flex-1 items-center justify-end gap-1 lg:flex-none lg:gap-2">
+        @if (usuario(); as u) {
+          <!-- El nombre se oculta en movil para dejar sitio al boton de salir. -->
+          <span class="hidden max-w-40 truncate text-sm md:inline" [title]="u.username">
+            <i class="pi pi-user mr-1 text-xs"></i>{{ u.username }}
+          </span>
+        }
+
+        @if (esAdmin()) {
+          <!--
+            Ajustes va aqui, con el bloque de sesion, y no entre los destinos del
+            padron: es la configuracion de quien esta dentro. Se queda visible en
+            cualquier ancho, sin depender de la hamburguesa, igual que Salir.
+          -->
+          <a
+            routerLink="/ajustes"
+            routerLinkActive="bg-white/20"
+            (click)="cerrarMenu()"
+            class="inline-flex size-11 items-center justify-center rounded-md hover:bg-white/10"
+            title="Ajustes"
+            aria-label="Ajustes"
+          >
+            <i class="pi pi-cog"></i>
+          </a>
+        }
+
+        <p-button
+          icon="pi pi-sign-out"
+          label="Salir"
+          severity="contrast"
+          [text]="true"
+          size="small"
+          [loading]="cerrando()"
+          styleClass="!text-primary-contrast"
+          ariaLabel="Cerrar sesión"
+          (onClick)="cerrarSesion()"
+        />
+
+        <!-- Hamburguesa: solo por debajo de lg. -->
+        <button
+          type="button"
+          class="ml-1 inline-flex size-11 items-center justify-center rounded-md hover:bg-white/10 lg:hidden"
+          [attr.aria-expanded]="menuAbierto()"
+          aria-controls="menu-movil"
+          aria-label="Abrir menú de navegación"
+          (click)="alternarMenu()"
+        >
+          <i class="pi" [class.pi-bars]="!menuAbierto()" [class.pi-times]="menuAbierto()"></i>
+        </button>
+      </div>
+    </nav>
+
+    <!--
+      Modo consulta (§4.2): sin red se puede seguir consultando lo cacheado, pero
+      nada de lo que se guarde va a llegar, y las acciones que escriben quedan
+      deshabilitadas.
+
+      Va DENTRO del header, que ya es `sticky top-0`, en lugar de ser otro
+      elemento pegajoso con un desplazamiento propio: la altura del navbar no es un
+      número fijo —cambia con el tamaño de fuente y el breakpoint— y calcularla a
+      mano deja una franja flotando encima o un hueco debajo.
+    -->
+    @if (sinConexion()) {
+      <div
+        role="status"
+        class="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 bg-amber-500 px-3 py-2 text-center text-sm font-medium text-amber-950"
+      >
+        <span
+          ><i class="pi pi-wifi mr-2"></i>Sin conexión: solo lectura. Nada de lo que guarde llegaría
+          al servidor.</span
+        >
+        <!--
+          El aviso puede quedarse puesto si la red volvió sin que el navegador
+          emitiera `online` (wifi conectado a un router que recuperó internet).
+          Este botón da la conexión por buena; si sigue sin haberla, la siguiente
+          petición vuelve a marcarlo en el acto.
+        -->
+        <button
+          type="button"
+          class="rounded border border-amber-950/40 px-2 py-1 text-xs font-semibold hover:bg-amber-400"
+          (click)="reintentarConexion()"
+        >
+          Reintentar
+        </button>
+      </div>
+    }
+
+    @if (menuAbierto()) {
+      <ul id="menu-movil" class="border-t border-white/20 px-3 pb-3 lg:hidden">
+        @for (item of menu(); track item.ruta) {
+          <li>
+            @if (item.pendiente) {
+              <span class="flex items-center gap-3 px-3 py-3 text-sm opacity-50">
+                <i class="pi {{ item.icono }}"></i>{{ item.etiqueta }}
+                <span class="ml-auto text-xs">Pendiente</span>
+              </span>
+            } @else {
+              <a
+                [routerLink]="item.ruta"
+                routerLinkActive="bg-white/20 font-semibold"
+                (click)="cerrarMenu()"
+                class="flex items-center gap-3 rounded-md px-3 py-3 text-sm hover:bg-white/10"
+              >
+                <i class="pi {{ item.icono }}"></i>{{ item.etiqueta }}
+              </a>
+            }
+          </li>
+        }
+      </ul>
+    }
+  </header>
+
+  <main class="mx-auto w-full max-w-screen-2xl flex-1 px-3 py-4 sm:px-6 sm:py-6 lg:px-8">
+    <router-outlet />
+  </main>
+</div>
